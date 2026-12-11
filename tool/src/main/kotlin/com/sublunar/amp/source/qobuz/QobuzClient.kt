@@ -63,6 +63,7 @@ class QobuzClient(
     override suspend fun getAllAlbums(musicFolderId: String?): List<Album> {
         // A sync is the network back: plays that couldn't be reported go now.
         QobuzOutbox.flush(userId, ::deliver)
+        QobuzKeyStore.recheck()
         val favorites = favorites()
         val liked = favorites.albums.map { it.toAlbum(liked = true) }
         val likedIds = liked.mapTo(HashSet()) { it.id }

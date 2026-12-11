@@ -1,5 +1,6 @@
 package com.sublunar.amp.source.qobuz
 
+import com.sublunar.amp.data.Connectivity
 import com.sublunar.amp.data.NetworkGate
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
@@ -10,6 +11,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import java.io.File
 import java.util.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -29,13 +31,20 @@ data class QobuzKeys(
     val appId: String,
     val privateKey: String,
     val secrets: List<String>,
+    /** The web player's script these came from: a new one may carry new keys, the same one never does. */
+    val bundle: String = "",
+    /** When the web player was last looked at for a new script. */
+    val checkedAtMs: Long = 0,
 ) {
     override fun toString(): String = "QobuzKeys(${secrets.size} secrets)"
 }
 
 /**
  * The keys, read once and kept in the app's files; read again from the web
- * player when Qobuz turns down the ones kept — it changes them now and then.
+ * player when Qobuz turns down the ones kept — it changes them now and then —
+ * and looked for once a day as the library syncs. The web player's small login
+ * page names its script, so the script itself, near 10 MB, is only read again
+ * when that name has changed. Keys that can't be read anew are kept.
  */
 object QobuzKeyStore {
     private var file: File? = null
@@ -61,7 +70,18 @@ object QobuzKeyStore {
     suspend fun refresh(stale: QobuzKeys): QobuzKeys = lock.withLock {
         val now = keys
         if (now != null && now != stale) return now
-        fetch().also { keys = it }
+        fetch(known = stale).also { keys = it }
+    }
+
+    /**
+     * Look for a new web player once a day: Qobuz retires keys, and a stream
+     * shouldn't be the first to find out. Its new script is read only on an
+     * unmetered link; on another the look waits for the next sync.
+     */
+    suspend fun recheck() {
+        val known = keys ?: load() ?: return
+        if (System.currentTimeMillis() - known.checkedAtMs < RECHECK_MS) return
+        lock.withLock { fetch(known, scriptAllowed = Connectivity.isUnmeteredNow()).also { keys = it } }
     }
 
     /** [secret] signed a request Qobuz took: it goes first from now on. */
@@ -82,23 +102,40 @@ object QobuzKeyStore {
             .onFailure { Log.w(TAG, "keys not kept: ${it.logName()}") }
     }
 
-    private suspend fun fetch(): QobuzKeys {
+    /**
+     * The keys in the web player's current script: [known]'s when it is the
+     * script they came from, or when the web player can't be read.
+     */
+    private suspend fun fetch(known: QobuzKeys? = null, scriptAllowed: Boolean = true): QobuzKeys {
         val http = NetworkGate.httpClient { expectSuccess = false }
         try {
             val page = http.get(LOGIN_PAGE) { header("User-Agent", BROWSER) }
             if (!page.status.isSuccess()) throw QobuzException("The Qobuz web player answered ${page.status.value}", page.status.value)
             val bundlePath = BUNDLE.find(page.bodyAsText())?.groupValues?.get(1)
                 ?: throw QobuzException("The Qobuz web player has changed: its script wasn't found", null)
+            if (known != null && (bundlePath == known.bundle || !scriptAllowed)) {
+                if (bundlePath != known.bundle) return known
+                return known.copy(checkedAtMs = System.currentTimeMillis()).also { save(it) }
+            }
             val bundle = http.get(PLAYER_HOST + bundlePath) { header("User-Agent", BROWSER) }
             if (!bundle.status.isSuccess()) throw QobuzException("The Qobuz web player answered ${bundle.status.value}", bundle.status.value)
-            val keys = parse(bundle.bodyAsText())
-            Log.i(TAG, "keys read from the web player: ${keys.secrets.size} secrets")
+            val keys = parse(bundle.bodyAsText()).copy(bundle = bundlePath, checkedAtMs = System.currentTimeMillis())
+            Log.i(TAG, "keys read from the web player: ${keys.secrets.size} secrets${if (keys.sameKeys(known)) ", unchanged" else ""}")
             save(keys)
             return keys
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (known == null) throw e
+            Log.w(TAG, "web player not read, keys kept: ${e.logName()}")
+            return known
         } finally {
             http.close()
         }
     }
+
+    private fun QobuzKeys.sameKeys(other: QobuzKeys?) =
+        other != null && appId == other.appId && privateKey == other.privateKey && secrets.toSet() == other.secrets.toSet()
 
     /** The keys in the web player's script [js] — see [QobuzKeys]. Throws when the script no longer has them where expected. */
     internal fun parse(js: String): QobuzKeys {
@@ -144,6 +181,7 @@ object QobuzKeyStore {
     /** Each secret is base64 with this many characters of padding after it. */
     private const val SECRET_TAIL = 44
     private const val CHOOSER_SPAN = 800
+    private const val RECHECK_MS = 24 * 60 * 60_000L
 
     private val BUNDLE = Regex("""<script src="(/resources/[\w.\-]+/bundle\.js)"""")
     private val APP_ID = Regex("""production:\{api:\{appId:"(\d{9})"""")
