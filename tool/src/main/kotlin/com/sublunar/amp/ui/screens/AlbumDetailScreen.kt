@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.Catalogue
+import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.among
 import com.sublunar.amp.data.primaryAlbumArtist
@@ -81,7 +83,19 @@ class AlbumDetailScreen(
     @Composable
     override fun Content() {
         val albums by App.library.albums.collectAsState()
-        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
+        // One the library lacks is a catalogue's: as met in results, or asked for.
+        var fetched by remember(albumId) { mutableStateOf<Album?>(null) }
+        val album = remember(albums, albumId, fetched) {
+            albums.firstOrNull { it.id == albumId }?.also { Catalogue.keep(listOf(it)) }
+                ?: Catalogue.album(albumId)
+                ?: fetched
+        }
+        LaunchedEffect(albumId, album == null) {
+            val catalogue = App.serverClient.value as? CatalogueServer
+            if (album == null && catalogue != null) {
+                fetched = runCatching { catalogue.catalogueAlbum(albumId) }.getOrNull()
+            }
+        }
         leaves.Watch(present = album != null) { goBack() }
         val current by App.playback.currentTrack.collectAsState()
         val artworkHidden by App.hideAlbumPageArtwork.collectAsState()

@@ -1096,6 +1096,7 @@ class PlaybackController(
         val at = _index.value
         val kept = savedRows(tracks.size, at)
         settings.saveQueue(tracks.slice(kept).map { it.id }, at - kept.first, _positionMs.value, sources.downloadsOnly)
+        com.sublunar.amp.data.Catalogue.keepQueue(tracks.slice(kept))
         reports.pushQueue(tracks, force = final)
     }
 

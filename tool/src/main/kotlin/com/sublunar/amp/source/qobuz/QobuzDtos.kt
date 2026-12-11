@@ -154,7 +154,7 @@ class QobuzException(message: String, status: Int?, val code: Int? = null) : Ser
 }
 
 /** "Title (Version)", as Qobuz's own apps write a remaster or a live take. */
-private fun titled(title: String, version: String?): String =
+internal fun titled(title: String, version: String?): String =
     if (version.isNullOrBlank() || title.contains(version, ignoreCase = true)) title else "$title ($version)"
 
 internal fun QobuzAlbum.cover(): String? = image?.large ?: image?.small ?: image?.thumbnail

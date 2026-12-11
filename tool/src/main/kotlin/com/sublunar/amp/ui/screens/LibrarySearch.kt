@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.sublunar.amp.App
 import com.sublunar.amp.data.ArtistCredit
 import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AppText
@@ -98,6 +99,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
     val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
     val downloadedTracks by App.library.downloadedTrackIds.collectAsState()
     val listState = rememberListAnchor("search")
+    val catalogue = App.serverClient.collectAsState().value is CatalogueServer
     // Each new query's results from the top; the same query, come back to from a
     // page it opened, keeps its place.
     LaunchedEffect(live) {
@@ -145,8 +147,10 @@ internal fun SimpleLightScreen<*>.SearchView() {
         Box(modifier = Modifier.weight(1f)) {
             // While typing with nothing typed yet, nothing listed: results come
             // with the first keystroke. With the keyboard down it is the results
-            // page, "No results" included.
-            if (live.isNotBlank() || !typing) {
+            // page, "No results" included. A source with a catalogue searches that.
+            if (catalogue) {
+                if (live.isNotBlank()) CatalogueResultsView(live, typing, lane)
+            } else if (live.isNotBlank() || !typing) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),

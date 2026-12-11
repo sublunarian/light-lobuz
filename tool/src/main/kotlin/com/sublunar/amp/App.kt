@@ -564,6 +564,7 @@ object App {
         )
         ToolManagerFolders.attach(context.filesDir)
         com.sublunar.amp.source.qobuz.QobuzKeyStore.attach(context.filesDir)
+        com.sublunar.amp.data.Catalogue.attach(context.filesDir)
         Providers.all.forEach { it.phoneLibrary?.attach(context.filesDir) }
         StallWatch.start()
         if (!coreReady) {
@@ -832,7 +833,9 @@ object App {
                 // restore's waits keeps a whole library alive once a write
                 // replaces it. Read again when the ids are matched.
                 library.fullTracks.first { it.isNotEmpty() }
-                playback.restoreState { library.fullTracks.value }
+                // Songs from the catalogue, queued from outside the library, as kept; the library's own win.
+                val catalogue = com.sublunar.amp.data.Catalogue.queueTracks()
+                playback.restoreState { catalogue + library.fullTracks.value }
             }
             // The download top-up again when the first cached library lands
             // (sync or not: the mode collector above ran before there was

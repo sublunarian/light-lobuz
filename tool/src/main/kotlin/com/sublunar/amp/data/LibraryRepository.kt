@@ -629,7 +629,7 @@ class LibraryRepository(
             Log.w("AmpSync", "album tracks: server read failed: ${e.logName()}")
             return emptyList()
         }
-        if (daos.value === pinned) pinned.upsertTracks(fresh)
+        if (daos.value === pinned && !outsideLibrary(client, albumId)) pinned.upsertTracks(fresh)
         return narrowedToDownloads(fresh).sortedWith(TRACK_ORDER)
     }
 
@@ -653,11 +653,18 @@ class LibraryRepository(
         val merged = fresh.map { it.copy(liked = liked[it.id] ?: it.liked) }
         if (daos.value !== dao) return null
         // Written only if something moved — see fetchAndStoreSongs.
-        if (songsChanged(cached, merged)) {
+        if (songsChanged(cached, merged) && !outsideLibrary(client, albumId)) {
             dao.replaceAlbumTracks(listOf(albumId), merged)
         }
         return narrowedToDownloads(merged).sortedWith(TRACK_ORDER)
     }
+
+    /**
+     * An album a catalogue page opened, not one of the library's: its songs are
+     * shown, never stored, or they would join the library's songs.
+     */
+    private fun outsideLibrary(client: MusicServer, albumId: String): Boolean =
+        client is CatalogueServer && albums.value.none { it.id == albumId }
 
     /** What of these are downloaded, while [tracks] narrows to them; all of them otherwise. */
     private fun narrowedToDownloads(tracks: List<Track>): List<Track> {

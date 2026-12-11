@@ -2,6 +2,12 @@ package com.sublunar.amp.source.qobuz
 
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
+import com.sublunar.amp.data.Catalogue
+import com.sublunar.amp.data.CatalogueArtistPage
+import com.sublunar.amp.data.CatalogueFilter
+import com.sublunar.amp.data.CatalogueHit
+import com.sublunar.amp.data.CataloguePage
+import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.LikeTarget
 import com.sublunar.amp.data.MusicFolder
 import com.sublunar.amp.data.MusicServer
@@ -33,7 +39,7 @@ import kotlinx.serialization.json.putJsonObject
 class QobuzClient(
     token: String,
     private val userId: String,
-) : MusicServer {
+) : MusicServer, CatalogueServer {
 
     private val http = ServerHttp()
     private val api = QobuzApi(http, token)
@@ -208,6 +214,56 @@ class QobuzClient(
     /** A Qobuz cover's address names the release, which a new picture would replace. */
     override fun coverIdVersioned(coverArtId: String): Boolean = true
 
+    // --- Catalogue ---------------------------------------------------------------
+
+    override suspend fun searchCatalogue(query: String, filter: CatalogueFilter, offset: Int): CataloguePage {
+        val params = buildList {
+            add("query" to query)
+            searchType(filter)?.let { add("type" to it) }
+            add("offset" to "$offset")
+            add("limit" to "$SEARCH_PAGE")
+        }
+        val (hits, total) = serverJson.decodeFromString<QobuzSearch>(api.get("catalog/search", params)).toHits(filter, userId)
+        Catalogue.keep(hits.mapNotNull { (it as? CatalogueHit.OfRelease)?.album })
+        // Top Results is one page; the rest page on, by Qobuz's count, whatever was left out of this one.
+        val next = (offset + SEARCH_PAGE).takeIf { filter != CatalogueFilter.TOP && it < total }
+        return CataloguePage(hits, next)
+    }
+
+    override suspend fun catalogueAlbum(id: String): Album? {
+        Catalogue.album(id)?.let { return it }
+        val album = serverJson.decodeFromString<QobuzAlbum>(
+            api.get("album/get", listOf("album_id" to id, "offset" to "0", "limit" to "1")),
+        )
+        if (album.id.isBlank()) return null
+        return album.toAlbum(liked = false).also { Catalogue.keep(listOf(it)) }
+    }
+
+    override suspend fun catalogueArtist(id: String): CatalogueArtistPage {
+        val page = serverJson.decodeFromString<QobuzArtistPage>(
+            api.get("artist/page", listOf("artist_id" to id, "sort" to "relevant")),
+        )
+        // A section artist/page cut short is read whole from the release list, newest first.
+        val whole = page.releases.filter { it.hasMore && it.type in RELEASE_SECTIONS }.associate { section ->
+            section.type to runCatching {
+                serverJson.decodeFromString<QobuzReleaseList>(
+                    api.get(
+                        "artist/getReleasesList",
+                        listOf(
+                            "artist_id" to id,
+                            "release_type" to section.type,
+                            "offset" to "0",
+                            "limit" to "$RELEASES_PAGE",
+                            "sort" to "release_date",
+                            "order" to "desc",
+                        ),
+                    ),
+                ).items
+            }.getOrDefault(emptyList())
+        }
+        return page.toPage(whole).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+    }
+
     // --- Reporting plays ---------------------------------------------------------
 
     override suspend fun reportTimeline(
@@ -264,6 +320,8 @@ class QobuzClient(
         const val FLAC_CD = 6
 
         private const val ALBUM_PAGE = 100
+        private const val SEARCH_PAGE = 30
+        private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
         private const val FAVORITES_FRESH_MS = 60_000L
         private const val SOFTWARE_VERSION = "AmpQobuz"
