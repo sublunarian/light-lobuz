@@ -17,6 +17,8 @@ import com.sublunar.amp.data.Starred
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.data.TimelineState
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.isReorderOf
+import com.sublunar.amp.data.placementMoves
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.source.ServerHttp
 import com.sublunar.amp.source.serverJson
@@ -132,8 +134,12 @@ class QobuzClient(
         return playlists
     }
 
-    override suspend fun getPlaylistTracks(id: String): List<Track> {
-        val tracks = mutableListOf<Track>()
+    override suspend fun getPlaylistTracks(id: String): List<Track> =
+        playlistEntries(id).filter { it.playable }.map { it.toTrack() }
+
+    /** Everything in a playlist as Qobuz holds it, in order, the entries that won't play included. */
+    private suspend fun playlistEntries(id: String): List<QobuzTrack> {
+        val tracks = mutableListOf<QobuzTrack>()
         var offset = 0
         do {
             val playlist = serverJson.decodeFromString<QobuzPlaylist>(
@@ -143,10 +149,105 @@ class QobuzClient(
                 ),
             )
             val page = playlist.tracks ?: break
-            tracks += page.items.filter { it.playable }.map { it.toTrack() }
+            tracks += page.items
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
         return tracks
+    }
+
+    // --- Playlist edits, as the web player makes them ------------------------------
+
+    /** Private, as a new playlist in Qobuz's own apps starts; [songIds] added once it is made. */
+    override suspend fun createPlaylist(name: String, songIds: List<String>): String? {
+        val made = serverJson.decodeFromString<QobuzPlaylist>(
+            api.postForm(
+                "playlist/create",
+                form = listOf("name" to name.trim(), "description" to "", "is_public" to "false", "is_collaborative" to "false"),
+            ),
+        )
+        val id = made.id.takeIf { it != 0L }?.toString()
+        if (songIds.isNotEmpty()) {
+            id ?: throw QobuzException("Qobuz made the playlist without saying which, so its songs weren't added", null)
+            addToPlaylist(id, songIds)
+        }
+        return id
+    }
+
+    /** The rest sent back as it was: Qobuz's update takes the whole description and sharing with the name. */
+    override suspend fun renamePlaylist(id: String, name: String) {
+        val now = serverJson.decodeFromString<QobuzPlaylist>(api.get("playlist/get", listOf("playlist_id" to id)))
+        api.postForm(
+            "playlist/update",
+            form = listOf(
+                "playlist_id" to id,
+                "name" to name.trim(),
+                "description" to now.description.orEmpty(),
+                "is_public" to "${now.isPublic}",
+                "is_collaborative" to "${now.isCollaborative}",
+            ),
+        )
+    }
+
+    override suspend fun deletePlaylist(id: String) {
+        api.postForm("playlist/delete", form = listOf("playlist_id" to id))
+    }
+
+    /** A song already in the playlist is added again, as on every other server. */
+    override suspend fun addToPlaylist(id: String, songIds: List<String>) {
+        api.postForm(
+            "playlist/addTracks",
+            form = listOf("playlist_id" to id, "track_ids" to songIds.joinToString(","), "no_duplicate" to "false"),
+        )
+    }
+
+    override suspend fun playlistIdsPerRequest(): Int = PLAYLIST_ADD_MAX
+
+    /**
+     * Qobuz removes entries by their own ids, so the positions are read
+     * against the playlist as it stands now, the songs that won't play left
+     * out as [getPlaylistTracks] leaves them, and each checked for the song
+     * the caller saw there.
+     */
+    override suspend fun removeFromPlaylistAt(id: String, at: Map<Int, String>): Boolean {
+        if (at.isEmpty()) return true
+        val shown = playlistEntries(id).filter { it.playable }
+        val entryIds = at.map { (index, songId) ->
+            shown.getOrNull(index)?.takeIf { it.id.toString() == songId }?.playlistTrackId ?: return false
+        }
+        api.postForm("playlist/deleteTracks", form = listOf("playlist_id" to id, "playlist_track_ids" to entryIds.joinToString(",")))
+        return true
+    }
+
+    /**
+     * One move at a time, the fewest that make the order, each putting an
+     * entry before a place in the list as it stands. Read once more after, as
+     * a move a place off would otherwise pass for the order asked.
+     */
+    override suspend fun reorderPlaylist(id: String, orderedSongIds: List<String>): Boolean {
+        val all = playlistEntries(id)
+        // Qobuz's places count the entries this app doesn't show: with any, the order can't be the one asked.
+        if (all.any { !it.playable }) return false
+        if (!isReorderOf(orderedSongIds, all.map { it.id.toString() })) return false
+        val entries = all.map { it.playlistTrackId ?: return false }
+        // A song twice is two entries: its copies handed out in their order.
+        val pool = all.indices.groupBy({ all[it].id.toString() }, { entries[it] }).mapValues { ArrayDeque(it.value) }
+        val wanted = orderedSongIds.map { pool.getValue(it).removeFirst() }
+        val local = entries.toMutableList()
+        var moved = false
+        for ((entry, after) in placementMoves(entries, wanted)) {
+            val to = if (after == null) 0 else local.indexOf(after) + 1
+            if (local.getOrNull(to) == entry) continue
+            // Counted from 1, the moved entry still in its old place: the web player's own sum.
+            api.postForm(
+                "playlist/updateTracksPosition",
+                form = listOf("playlist_id" to id, "playlist_track_ids" to "$entry", "insert_before" to "${to + 1}"),
+            )
+            local.remove(entry)
+            local.add(if (after == null) 0 else local.indexOf(after) + 1, entry)
+            moved = true
+        }
+        if (!moved) return true
+        return playlistEntries(id).map { it.id.toString() } == orderedSongIds
     }
 
     // --- Favorites, read once for a sync's several questions --------------------
@@ -435,6 +536,7 @@ class QobuzClient(
         private const val SEARCH_PAGE = 30
         private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
+        private const val PLAYLIST_ADD_MAX = 200
         private const val FAVORITES_FRESH_MS = 60_000L
         private const val SOFTWARE_VERSION = "AmpQobuz"
         private const val REPORT_START = "track/reportStreamingStart"

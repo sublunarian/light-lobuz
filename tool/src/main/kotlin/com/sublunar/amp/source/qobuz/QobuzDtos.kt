@@ -79,6 +79,8 @@ internal data class QobuzTrack(
     /** Whether a 30-second preview plays when the whole track won't. */
     val sampleable: Boolean = false,
     @SerialName("favorited_at") val favoritedAt: Long? = null,
+    /** In a playlist, this entry's own id: what a remove or a move names, as a song can be in it twice. */
+    @SerialName("playlist_track_id") val playlistTrackId: Long? = null,
 ) {
     /** Neither the track nor its preview plays — rights, region: Qobuz's own apps leave it out. */
     val playable: Boolean get() = streamable || sampleable
@@ -101,6 +103,9 @@ internal data class QobuzPlaylist(
     val images: List<String> = emptyList(),
     @SerialName("image_rectangle") val imageRectangle: List<String> = emptyList(),
     val tracks: QobuzPage<QobuzTrack>? = null,
+    val description: String? = null,
+    @SerialName("is_public") val isPublic: Boolean = false,
+    @SerialName("is_collaborative") val isCollaborative: Boolean = false,
 )
 
 @Serializable
