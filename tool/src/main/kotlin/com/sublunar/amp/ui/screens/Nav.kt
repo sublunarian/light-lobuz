@@ -431,7 +431,7 @@ fun SimpleLightScreen<*>.openArtist(
                 openPlace(artistPlace(name, downloaded), parent, downloaded) { go { ArtistDetailScreen(it, name, credit, downloaded) } }
             } else {
                 openPlace(cataloguePlace("artist:$id"), parent, downloaded) {
-                    go { CatalogueProfileScreen(it, "artist:$id", name) { catalogueArtist(id) } }
+                    go { CatalogueArtistScreen(it, id, name) }
                 }
             }
         }

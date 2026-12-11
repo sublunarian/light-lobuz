@@ -16,7 +16,6 @@ import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.ui.components.AppHeader
-import com.sublunar.amp.ui.components.ArtistRow
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.EmptyState
@@ -31,20 +30,13 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import kotlinx.coroutines.CancellationException
 
-/** An artist's page from the catalogue, by id. */
-fun SimpleLightScreen<*>.openCatalogueArtist(id: String, name: String) =
-    go { CatalogueProfileScreen(it, "artist:$id", name) { catalogueArtist(id) } }
-
 /** A label's page from the catalogue, by id. */
 fun SimpleLightScreen<*>.openCatalogueLabel(id: String, name: String) =
     go { CatalogueProfileScreen(it, "label:$id", name) { catalogueLabel(id) } }
 
 /**
- * An artist or a label as the catalogue has them, by id: their top tracks,
- * then every release in the catalogue's own sections, then, for an artist,
- * the artists the catalogue pairs with them. The library's artist
- * pages are built from the library's songs by name, so they can't show what
- * isn't in it.
+ * A label as the catalogue has it, by id: its top tracks, then its releases.
+ * An artist's catalogue page is CatalogueArtistScreen.
  */
 class CatalogueProfileScreen(
     sealed: SealedLightActivity,
@@ -82,10 +74,10 @@ class CatalogueProfileScreen(
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
-                shown.topTracks.isEmpty() && shown.sections.isEmpty() && shown.similar.isEmpty() -> EmptyState("Nothing to play")
+                shown.topTracks.isEmpty() && shown.sections.isEmpty() -> EmptyState("Nothing to play")
                 else -> ScrollableList(state = listState) {
                     if (shown.topTracks.isNotEmpty()) {
-                        item(key = "top") { Heading("Top Tracks", first = true) }
+                        item(key = "top") { Heading("Most Popular", first = true) }
                         // A few shown, as the library's artist pages show their popular songs; all of them queued.
                         itemsIndexed(shown.topTracks.take(TOP_SHOWN), key = { _, track -> "top-${track.id}" }) { index, track ->
                             TrackRow(
@@ -109,18 +101,6 @@ class CatalogueProfileScreen(
                                 fallback = AppIcons.Album,
                                 liked = favoriteRule.of(album),
                                 onClick = { openAlbum(album.id, Parent.Here) },
-                            )
-                        }
-                    }
-                    if (shown.similar.isNotEmpty()) {
-                        item(key = "similar") {
-                            Heading("Similar Artists", first = shown.topTracks.isEmpty() && shown.sections.isEmpty())
-                        }
-                        itemsIndexed(shown.similar, key = { _, artist -> "similar-${artist.id}" }) { _, artist ->
-                            ArtistRow(
-                                name = artist.name,
-                                imageId = artist.imageId,
-                                onClick = { openCatalogueArtist(artist.id, artist.name) },
                             )
                         }
                     }

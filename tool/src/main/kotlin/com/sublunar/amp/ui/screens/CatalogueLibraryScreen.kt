@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Catalogue
+import com.sublunar.amp.data.ArtistCredit
+import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLibrary
 import com.sublunar.amp.data.CatalogueServer
@@ -64,13 +66,28 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                         items(shown, key = { it.key }) { hit ->
                             // In the mixed lists, each row says what it is.
                             val kind = category == HomeCategory.FAVORITES || category == HomeCategory.RECENT
-                            CatalogueHitRow(hit, kind = kind, favoriteRule = favoriteRule) { track ->
+                            CatalogueHitRow(hit, kind = kind, favoriteRule = favoriteRule, onArtist = ::openLibraryArtist) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * An artist from the library: what of theirs was added, under their name as
+     * the records or the songs credit it, with the way to their whole page. One
+     * only followed, with nothing added, opens that page.
+     */
+    private fun openLibraryArtist(artist: CatalogueArtist) {
+        val credit = listOf(ArtistCredit.ALBUM, ArtistCredit.SONG)
+            .firstOrNull { App.library.tracksForArtist(artist.name, it).isNotEmpty() }
+        if (credit == null) {
+            openCatalogueArtist(artist.id, artist.name)
+        } else {
+            go { ArtistDetailScreen(it, artist.name, credit, catalogueId = artist.id) }
         }
     }
 

@@ -465,6 +465,8 @@ fun SectionLabel(
     startPx: Int = MENU_ROW_INSET_PX,
     /** The air above the words, where the rows above don't already leave it. */
     topPx: Int = SECTION_TOP_PX,
+    /** A size up, at Fine: heading an artist's page's sections. */
+    large: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -474,9 +476,9 @@ fun SectionLabel(
     ) {
         AppText(
             text,
-            pxSp(LightType.DETAIL_PX),
-            lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-            role = TextRole.Detail,
+            pxSp(if (large) LightType.FINE_PX else LightType.DETAIL_PX),
+            lineHeight = pxSp(if (large) LightType.FINE_LINE_PX else LightType.DETAIL_LINE_PX),
+            role = if (large) TextRole.Fine else TextRole.Detail,
             dim = dim,
         )
         if (trailing != null) {

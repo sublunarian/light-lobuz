@@ -40,11 +40,11 @@ internal class SpeakerRelay(
     private val upstream: () -> OkHttpClient,
     private val allowed: () -> Boolean,
     private val log: (String) -> Unit,
+    private val localAddressFacing: (InetAddress) -> InetAddress? = ::routeTo,
     // What an address stands for, asked each time a stream is opened, and
     // asked again, fresh, when the server turns that away: for a server whose
     // file addresses expire (Qobuz). See MusicServer.resolveStreamUrl.
     private val resolve: (url: String, fresh: Boolean) -> String = { url, _ -> url },
-    private val localAddressFacing: (InetAddress) -> InetAddress? = ::routeTo,
 ) {
     private class Connection(val socket: Socket) {
         @Volatile var call: Call? = null

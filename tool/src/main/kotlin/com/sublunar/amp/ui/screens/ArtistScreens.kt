@@ -62,6 +62,7 @@ import com.sublunar.amp.ui.components.SelectionHeader
 import com.sublunar.amp.ui.components.ShuffleRow
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.TextRole
+import com.sublunar.amp.ui.components.appClickable
 import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.components.TitleCard
 import com.sublunar.amp.ui.components.TrackRow
@@ -84,11 +85,19 @@ class ArtistDetailScreen(
     private val credit: ArtistCredit = ArtistCredit.ALBUM,
     /** Opened under Downloaded: their downloaded songs and the records those are on — see [downloadedIdsIf]. */
     private val downloaded: Boolean = false,
+    /** Their id in the catalogue, where the source has one: the way to their whole page there. */
+    private val catalogueId: String? = null,
 ) : AmpScreen<Unit>(sealed), LinkedPage {
 
     override val place = artistPlace(name, downloaded)
 
     private val leaves = LeavesWhenGone()
+
+    private val radio = RadioStarter()
+
+    override fun onScreenDestroy() {
+        radio.gone = true
+    }
 
     /**
      * Popular, a heading that opens them all; under it its first
@@ -149,6 +158,8 @@ class ArtistDetailScreen(
         /** Everything of theirs, downloaded or not: what the "+" sheet downloads. */
         theirs: List<Track>,
         records: List<Album>,
+        /** What a radio starts from: their best known first. */
+        radioSeeds: List<Track>,
         headed: Boolean,
         sparePx: Int,
     ) {
@@ -158,6 +169,10 @@ class ArtistDetailScreen(
         val favorite by App.library.favoriteRule.collectAsState()
         val liked = name in App.library.likedArtistNames.collectAsState().value ||
             favorite.rated(favorite.artistRatings[name] ?: 0)
+        // A catalogue makes a radio of an artist, which a shuffle of the few of theirs here can't.
+        val source by App.source.collectAsState()
+        val catalogue = source.supportsCatalogue
+        val radioOn = catalogue && source.supportsRadio
         Column {
             GlyphPlayRow(
                 liked = liked,
@@ -165,10 +180,42 @@ class ArtistDetailScreen(
                     go { ArtistAddScreen(it, name, inOrderOf(records, songs), inOrderOf(records, theirs), credit) }
                 },
                 onPlay = { playAll(inOrderOf(records, songs)) },
-                onShuffle = { playAll(shuffled(inOrderOf(records, songs))) },
+                onShuffle = if (radioOn) null else ({ playAll(shuffled(inOrderOf(records, songs))) }),
+                onRadio = if (radioOn) ({ radio.start(this@ArtistDetailScreen, name, radioSeeds) }) else null,
                 heightPx = GLYPH_PLAY_ROW_PX + sparePx,
             )
+            if (catalogue && !downloaded) ArtistPageLink()
             if (!headed) Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
+        }
+    }
+
+    /**
+     * The way from what of theirs is here to everything they've released, as
+     * Qobuz's app has it: centred under the buttons, a link and not a heading.
+     */
+    @Composable
+    private fun ArtistPageLink() {
+        val open = {
+            val id = catalogueId
+            if (id != null) openCatalogueArtist(id, name) else openArtist(name, Parent.Here)
+        }
+        // Centred on the screen, as the name is: a list keeps the scroll bar's lane on the right.
+        val inList = !App.artistAlbumGrid.collectAsState().value
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(px(ARTIST_PAGE_LINK_PX))
+                .appClickable(onClick = open)
+                .padding(start = px(if (inList) SCROLLBAR_LANE_PX - LIST_EDGE_PX else 0)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppText(
+                "View Artist Page",
+                pxSp(LightType.FINE_PX),
+                lineHeight = pxSp(LightType.FINE_LINE_PX),
+                role = TextRole.Fine,
+                dim = true,
+            )
         }
     }
 
@@ -226,6 +273,7 @@ class ArtistDetailScreen(
             if (offered && showPopular) topSongs = App.library.topSongsForArtist(name)
         }
         val popular = if (showPopular) topSongs.among(onPhone) else emptyList()
+        val radioSeeds = remember(topSongs, songs) { (topSongs + songs.shuffled()).distinctBy { it.id } }
 
         val grid = App.artistAlbumGrid.collectAsState().value
         val order by App.settings.artistAlbumOrder.state.collectAsState()
@@ -311,7 +359,7 @@ class ArtistDetailScreen(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 ArtistNameCard(name, photo, inList = false) { nameBottomPx = it }
-                                PlayShortcuts(songs, theirs, shown, headed = !groups.isNullOrEmpty(), sparePx)
+                                PlayShortcuts(songs, theirs, shown, radioSeeds, headed = !groups.isNullOrEmpty(), sparePx)
                             }
                         }
                     }
@@ -322,7 +370,7 @@ class ArtistDetailScreen(
                     item(key = "name") { ArtistNameCard(name, photo, inList = true) { nameBottomPx = it } }
                     // A discography, the ways into the songs around it: liking is on
                     // the artist's long-press.
-                    item(key = "song-shortcuts") { PlayShortcuts(songs, theirs, shown, headed = !groups.isNullOrEmpty(), sparePx) }
+                    item(key = "song-shortcuts") { PlayShortcuts(songs, theirs, shown, radioSeeds, headed = !groups.isNullOrEmpty(), sparePx) }
                     val sections = groups ?: listOf(RecordGroup(null, ordered))
                     sections.forEachIndexed { index, group ->
                         if (group.heading != null) {
@@ -361,7 +409,7 @@ class ArtistDetailScreen(
 }
 
 /** An artist's photo, null while it loads, and what holding it does. */
-private class ArtistPhoto(val image: ImageBitmap?, val onHold: () -> Unit)
+internal class ArtistPhoto(val image: ImageBitmap?, val onHold: () -> Unit)
 
 /**
  * The artist's name at the top of their page, centred, a size up from
@@ -371,7 +419,7 @@ private class ArtistPhoto(val image: ImageBitmap?, val onHold: () -> Unit)
  * name's text ends.
  */
 @Composable
-private fun ArtistNameCard(name: String, photo: ArtistPhoto?, inList: Boolean, onBottom: (Int) -> Unit) {
+internal fun ArtistNameCard(name: String, photo: ArtistPhoto?, inList: Boolean, onBottom: (Int) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -408,7 +456,7 @@ private fun ArtistNameCard(name: String, photo: ArtistPhoto?, inList: Boolean, o
  * under it: three rows between them, so a list ends partway through a row, or at
  * the end of one, just where it does without a photo.
  */
-private const val ARTIST_PHOTO_PX = 400
+internal const val ARTIST_PHOTO_PX = 400
 private const val ARTIST_PHOTO_GAP_PX = 3 * ROW_H_PX - ARTIST_PHOTO_PX
 
 /**
@@ -418,8 +466,11 @@ private const val ARTIST_PHOTO_GAP_PX = 3 * ROW_H_PX - ARTIST_PHOTO_PX
  */
 private const val ARTIST_NAME_GAP_PX = 16
 
+/** The View Artist Page link's line: a row's height, to tap. */
+private const val ARTIST_PAGE_LINK_PX = 110
+
 /** Under Play All, so the row reads as the name's and the records start a step below: 103px to the first title, 73px above. Measured on the phone. */
-private const val PLAY_ROW_GAP_PX = 24
+internal const val PLAY_ROW_GAP_PX = 24
 
 /** Long-press sheet for an artist, and the one place an artist is liked. */
 class ArtistActionsScreen(
@@ -441,12 +492,7 @@ class ArtistActionsScreen(
         ListScreen(onBack = { goBack() }, title = name, headingRows = true, sevenRows = true) {
             ActionList {
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
-                if (source.supportsLikes) {
-                    TextRow(title = if (liked) "Unlike Artist" else "Like Artist") {
-                        App.scope.launch { App.library.setArtistLiked(name, !liked) }
-                        goBack()
-                    }
-                }
+                if (source.supportsLikes) FollowArtistRow(name, liked) { goBack() }
                 PlayRows(artistTracks, queueName = name, fromDownloads = downloaded)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
@@ -457,9 +503,9 @@ class ArtistActionsScreen(
 }
 
 /**
- * The artist page's "+" sheet, everywhere the artist can be added: to the
- * likes, their [songs] to the queue or a playlist, and [theirs] to the phone. In
- * the order of their long-press sheet, less the plays, which the page has.
+ * The artist page's "+" sheet: following them (liking, where nothing is
+ * followed), their [songs] to a playlist, and [theirs] to the phone. The
+ * queue is their long-press sheet's.
  */
 class ArtistAddScreen(
     sealed: SealedLightActivity,
@@ -478,13 +524,7 @@ class ArtistAddScreen(
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
-                if (source.supportsLikes) {
-                    TextRow(title = if (liked) "Unlike Artist" else "Like Artist") {
-                        App.scope.launch { App.library.setArtistLiked(name, !liked) }
-                        goBack()
-                    }
-                }
-                if (songs.isNotEmpty()) QueueRows(songs)
+                if (source.supportsLikes) FollowArtistRow(name, liked) { goBack() }
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
                 DownloadRows(source, theirs, "Download All Albums")
             }
@@ -654,7 +694,7 @@ private fun HeadingRow(
 private fun GroupHeading(text: String, first: Boolean, onClick: () -> Unit) {
     Column {
         if (!first) Spacer(Modifier.height(px(GROUP_GAP_PX)))
-        SectionLabel(text, dim = false, onClick = onClick, startPx = 0, topPx = 0)
+        SectionLabel(text, dim = false, onClick = onClick, startPx = 0, topPx = 0, large = true)
     }
 }
 
@@ -752,4 +792,4 @@ class ArtistAlbumOrderScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seal
 }
 
 /** An artist's most played songs, as the server ranks them. */
-private const val TOP_SONGS = "Top Songs"
+private const val TOP_SONGS = "Most Popular"

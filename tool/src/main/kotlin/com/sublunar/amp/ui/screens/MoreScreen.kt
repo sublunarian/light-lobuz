@@ -144,7 +144,7 @@ class MoreScreen(
                             item {
                                 // Many artists have none, even where the server ranks songs
                                 // (Navidrome needs Last.fm for it).
-                                ToggleRow("Show Top Songs", topSongs, subtitle = "When available") {
+                                ToggleRow("Show Most Popular", topSongs, subtitle = "When available") {
                                     App.scope.launch { App.settings.showPopularSongs.set(!topSongs) }
                                     goBack()
                                 }

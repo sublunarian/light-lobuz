@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
+import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.among
 import com.sublunar.amp.ui.components.ActionList
@@ -78,22 +79,24 @@ class AlbumActionsScreen(
 }
 
 /**
- * The album page's "+" sheet, in place of its corner menu: like or rate
- * it, put its [songs] in the queue or a playlist, or the [whole] album on the
- * phone: under Downloaded the page has only some of it.
+ * The album page's "+" sheet: the record liked, and its [songs] to a
+ * playlist or [whole] to the phone. The queue is its long-press sheet's.
  */
 class AlbumAddScreen(
     sealed: SealedLightActivity,
     private val albumId: String,
     private val songs: List<Track>,
     private val whole: List<Track>,
+    /** The page's own card, for a catalogue's record the library hasn't got. */
+    private val known: Album? = null,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
         val source by App.source.collectAsState()
         val albums by App.library.albums.collectAsState()
-        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
+        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } ?: known }
+        val liked = album != null && App.library.favoriteRule.collectAsState().value.of(album)
 
         ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {
@@ -101,12 +104,11 @@ class AlbumAddScreen(
                     RatingRow(album.id, album.rating, isAlbum = true)
                 }
                 if (album != null && source.supportsLikes) {
-                    TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
-                        App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
+                    TextRow(title = if (liked) "Unlike Album" else "Like Album") {
+                        App.scope.launch { App.library.setAlbumLiked(album, !liked) }
                         goBack()
                     }
                 }
-                QueueRows(songs)
                 AddToPlaylistRow(songs.map { it.id }) { goBack() }
                 DownloadRows(source, whole, "Download Album")
             }

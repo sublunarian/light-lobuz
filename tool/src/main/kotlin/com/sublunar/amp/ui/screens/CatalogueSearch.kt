@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.sublunar.amp.App
 import com.sublunar.amp.data.CatalogueFilter
+import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.FavoriteRule
@@ -205,6 +206,8 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
     kind: Boolean,
     favoriteRule: FavoriteRule,
     modifier: Modifier = Modifier,
+    /** Where an artist opens, when not their catalogue page. */
+    onArtist: ((CatalogueArtist) -> Unit)? = null,
     onTrack: (Track) -> Unit,
 ) {
     when (hit) {
@@ -212,7 +215,7 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             name = hit.artist.name,
             imageId = hit.artist.imageId,
             modifier = modifier,
-            onClick = { openCatalogueArtist(hit.artist.id, hit.artist.name) },
+            onClick = { onArtist?.invoke(hit.artist) ?: openCatalogueArtist(hit.artist.id, hit.artist.name) },
         )
         is CatalogueHit.OfLabel -> TrackRow(
             title = hit.label.name,

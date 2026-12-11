@@ -80,6 +80,12 @@ class AlbumDetailScreen(
 
     private val leaves = LeavesWhenGone()
 
+    private val radio = RadioStarter()
+
+    override fun onScreenDestroy() {
+        radio.gone = true
+    }
+
     @Composable
     override fun Content() {
         val albums by App.library.albums.collectAsState()
@@ -217,11 +223,15 @@ class AlbumDetailScreen(
                                         CoverCard(card, cover.image, onArtist) { cardTitleBottomPx = it }
                                     }
                                     if (list.isNotEmpty()) {
+                                        // A catalogue makes a radio of a record, as Qobuz's apps do, in Shuffle's place.
+                                        val source by App.source.collectAsState()
+                                        val radioOn = source.supportsCatalogue && source.supportsRadio
                                         GlyphPlayRow(
                                             liked = App.library.favoriteRule.collectAsState().value.of(card),
-                                            onAdd = { go { AlbumAddScreen(it, card.id, list, whole.orEmpty()) } },
+                                            onAdd = { go { AlbumAddScreen(it, card.id, list, whole.orEmpty(), known = card) } },
                                             onPlay = { playWhole(list) },
-                                            onShuffle = { playWhole(shuffled(list)) },
+                                            onShuffle = if (radioOn) null else ({ playWhole(shuffled(list)) }),
+                                            onRadio = if (radioOn) ({ radio.start(this@AlbumDetailScreen, card.title, list) }) else null,
                                             heightPx = if (coverless) GLYPH_PLAY_ROW_PX else COVER_GLYPH_ROW_PX,
                                         )
                                         if (coverless) Spacer(Modifier.height(px(GLYPHS_TO_TRACKS_PX)))

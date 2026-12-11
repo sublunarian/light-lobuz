@@ -525,7 +525,9 @@ fun GlyphPlayRow(
     liked: Boolean,
     onAdd: () -> Unit,
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onShuffle: (() -> Unit)? = null,
+    /** In Shuffle's place, where the source makes radios. */
+    onRadio: (() -> Unit)? = null,
     heightPx: Int = GLYPH_PLAY_ROW_PX,
 ) {
     Row(
@@ -551,7 +553,11 @@ fun GlyphPlayRow(
                 size = px(GLYPH_PLAY_PX),
             )
         }
-        GlyphAction(onShuffle) { AppIcon(AppIcons.Shuffle, size = px(ROW_ACTION_ICON_PX)) }
+        if (onRadio != null) {
+            GlyphAction(onRadio) { AppIcon(AppIcons.Radio, size = px(ROW_ACTION_ICON_PX)) }
+        } else if (onShuffle != null) {
+            GlyphAction(onShuffle) { AppIcon(AppIcons.Shuffle, size = px(ROW_ACTION_ICON_PX)) }
+        }
     }
 }
 
