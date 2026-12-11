@@ -69,7 +69,7 @@ class QobuzClient(
                 api.get("album/get", listOf("album_id" to albumId, "offset" to "$offset", "limit" to "$ALBUM_PAGE")),
             )
             val page = album.tracks ?: break
-            tracks += page.items.map { it.toTrack(onAlbum = album) }
+            tracks += page.items.filter { it.playable }.map { it.toTrack(onAlbum = album) }
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
         return tracks
@@ -127,7 +127,7 @@ class QobuzClient(
                 ),
             )
             val page = playlist.tracks ?: break
-            tracks += page.items.map { it.toTrack() }
+            tracks += page.items.filter { it.playable }.map { it.toTrack() }
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
         return tracks
@@ -250,7 +250,7 @@ class QobuzClient(
                 api.postJson("track/reportStreamingEndJson", payload.toString())
             }
         }
-        Log.i("AmpSession", "Qobuz play ${report::class.simpleName?.lowercase()} reported")
+        Log.i("AmpSession", "Qobuz play ${if (report is QobuzPlays.Report.Start) "start" else "end"} reported")
     }
 
     companion object {

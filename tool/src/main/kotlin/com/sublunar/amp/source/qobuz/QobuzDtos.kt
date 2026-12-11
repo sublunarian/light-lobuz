@@ -66,7 +66,12 @@ internal data class QobuzTrack(
     val composer: QobuzArtist? = null,
     val album: QobuzAlbum? = null,
     val streamable: Boolean = true,
-)
+    /** Whether a 30-second preview plays when the whole track won't. */
+    val sampleable: Boolean = false,
+) {
+    /** Neither the track nor its preview plays — rights, region: Qobuz's own apps leave it out. */
+    val playable: Boolean get() = streamable || sampleable
+}
 
 @Serializable
 internal data class QobuzOwner(val id: Long = 0, val name: String? = null)
@@ -175,8 +180,8 @@ internal fun QobuzAlbum.toAlbum(liked: Boolean): Album = Album(
 /**
  * The app's track, from Qobuz's. [onAlbum] is the album it was listed under,
  * for the album pages that list tracks without repeating their album in each.
- * One Qobuz won't stream in full — rights, region — plays its 30-second
- * preview, and its title says so.
+ * One Qobuz won't stream in full plays its 30-second preview, and its title
+ * says so; one with neither is left out before it gets here ([QobuzTrack.playable]).
  */
 internal fun QobuzTrack.toTrack(onAlbum: QobuzAlbum? = null, liked: Boolean = false): Track {
     val album = album ?: onAlbum

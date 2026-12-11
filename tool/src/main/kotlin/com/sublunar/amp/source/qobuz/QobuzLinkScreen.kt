@@ -50,6 +50,8 @@ class QobuzLinkScreen(
     }
 
     private fun serve() {
+        // The keys come from the web player's large script: fetched now, the page is ready when it's opened.
+        App.scope.launch { runCatching { QobuzKeyStore.current() } }
         address = server.start()
         status = if (address == null) {
             "Connect this phone to Wi-Fi: the sign-in opens on a computer or phone on the same network."
