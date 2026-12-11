@@ -1,7 +1,5 @@
 package com.sublunar.amp.playback.output
 
-import com.sublunar.amp.playback.output.airplay.AirPlayFamily
-import com.sublunar.amp.playback.output.dlna.DlnaFamily
 
 /**
  * The outputs this phone offers whatever the source is: speakers on the
@@ -18,5 +16,6 @@ import com.sublunar.amp.playback.output.dlna.DlnaFamily
  * build otherwise — so taking one out is that folder and that line.
  */
 object Outputs {
-    val phone: List<OutputFamily> = listOf(DlnaFamily, AirPlayFamily)
+    // AmpQobuz plays on the phone only, for now: no casting in its first version.
+    val phone: List<OutputFamily> = emptyList()
 }
