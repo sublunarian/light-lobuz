@@ -74,8 +74,11 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         }
     }
 
-    private suspend fun CatalogueServer.read(): List<CatalogueHit> =
-        if (category == HomeCategory.RECENT) catalogueRecent() else hitsOf(catalogueLibrary())
+    private suspend fun CatalogueServer.read(): List<CatalogueHit> = when (category) {
+        HomeCategory.RECENT -> catalogueRecent()
+        HomeCategory.NEW_RELEASES -> catalogueNewReleases().map { CatalogueHit.OfRelease(it) }
+        else -> hitsOf(catalogueLibrary())
+    }
 
     private fun hitsOf(library: CatalogueLibrary): List<CatalogueHit> = when (category) {
         HomeCategory.SONGS -> library.tracks.map { CatalogueHit.OfTrack(it) }
@@ -92,6 +95,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         HomeCategory.ARTISTS -> "No artists in your library"
         HomeCategory.FOLLOWING -> "You don't follow anyone yet"
         HomeCategory.RECENT -> "Your library is empty"
+        HomeCategory.NEW_RELEASES -> "No new releases"
         else -> "No favorites yet"
     }
 }

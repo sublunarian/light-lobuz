@@ -241,4 +241,7 @@ internal fun QobuzLabelPage.toPage(all: List<QobuzPageAlbum>): CatalogueProfile 
     )
 }
 
+/** The releases Qobuz streams, as albums. */
+internal fun QobuzReleaseList.toAlbums(): List<Album> = items.filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }
+
 internal fun QobuzLabel.toCatalogueLabel() = CatalogueLabel(id.toString(), name.orEmpty())

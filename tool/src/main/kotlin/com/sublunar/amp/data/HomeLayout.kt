@@ -12,6 +12,9 @@ enum class HomeCategory(val title: String, val onByDefault: Boolean) {
 
     /** Artists and labels followed: a catalogue's alone (Qobuz). */
     FOLLOWING("Following", true),
+
+    /** What Qobuz has just released, as its Discover lists it: a catalogue's alone. */
+    NEW_RELEASES("New Releases", true),
     DOWNLOADED("Downloaded", true),
     GENRES("Genres", false),
 }

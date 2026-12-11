@@ -50,6 +50,7 @@ object AppIcons {
 
     /** Everything in a catalogue's library, newest first, on its library home. */
     val Recent = HistorySymbol
+    val NewReleases = ReleaseAlertSymbol
 
     /** The player's way to a speaker: Material Symbols' media output. */
     val Output = MediaOutputSymbol

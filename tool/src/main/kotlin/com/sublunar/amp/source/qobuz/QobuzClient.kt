@@ -488,6 +488,12 @@ class QobuzClient(
         (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
     }
 
+    /** Qobuz's New Releases, all genres, as its Discover opens on them. */
+    override suspend fun catalogueNewReleases(): List<Album> =
+        serverJson.decodeFromString<QobuzReleaseList>(
+            api.get("discover/newReleases", listOf("offset" to "0", "limit" to "$RELEASES_PAGE")),
+        ).toAlbums().also { Catalogue.keep(it) }
+
     // --- Radio ---------------------------------------------------------------------
 
     /** Qobuz's radio for one song — see [catalogueRadio]. */
