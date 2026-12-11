@@ -1,3 +1,14 @@
+# AmpQobuz
+
+An unofficial Light Phone III tool that plays your Qobuz favorites and
+playlists. It is a version of [Amp](https://github.com/sublunarian/light-amp)
+and installs beside it. It is side-loaded only and is not in Light's Tool
+Library.
+
+This application uses the Qobuz API but is not certified by Qobuz.
+
+The rest of this README is Amp's.
+
 # Amp
 
 A Light Phone III tool that plays music you own: files on the phone, your
