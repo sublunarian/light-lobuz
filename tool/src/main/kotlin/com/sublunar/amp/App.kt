@@ -564,6 +564,7 @@ object App {
         )
         ToolManagerFolders.attach(context.filesDir)
         com.sublunar.amp.source.qobuz.QobuzKeyStore.attach(context.filesDir)
+        com.sublunar.amp.source.qobuz.QobuzOutbox.attach(context.filesDir)
         com.sublunar.amp.data.Catalogue.attach(context.filesDir)
         Providers.all.forEach { it.phoneLibrary?.attach(context.filesDir) }
         StallWatch.start()

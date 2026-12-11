@@ -61,6 +61,8 @@ class QobuzClient(
     override suspend fun getMusicFolders(): List<MusicFolder> = emptyList()
 
     override suspend fun getAllAlbums(musicFolderId: String?): List<Album> {
+        // A sync is the network back: plays that couldn't be reported go now.
+        QobuzOutbox.flush(userId, ::deliver)
         val favorites = favorites()
         val liked = favorites.albums.map { it.toAlbum(liked = true) }
         val likedIds = liked.mapTo(HashSet()) { it.id }
@@ -375,8 +377,10 @@ class QobuzClient(
         QobuzPlays.heard(sessionId, songId, state, positionMs, durationMs).forEach { send(it) }
     }
 
+    /** Through the outbox: a report that can't go now is kept and sent again — see [QobuzOutbox]. */
     private suspend fun send(report: QobuzPlays.Report) {
-        when (report) {
+        val now = System.currentTimeMillis()
+        val pending = when (report) {
             is QobuzPlays.Report.Start -> {
                 val events = buildJsonArray {
                     addJsonObject {
@@ -386,7 +390,7 @@ class QobuzClient(
                         put("format_id", report.formatId)
                     }
                 }
-                api.postForm("track/reportStreamingStart", form = listOf("events" to events.toString()))
+                QobuzOutbox.Pending(userId, REPORT_START, form = events.toString(), atMs = now)
             }
             is QobuzPlays.Report.End -> {
                 val payload = buildJsonObject {
@@ -402,10 +406,18 @@ class QobuzClient(
                     }
                     putJsonObject("renderer_context") { put("software_version", SOFTWARE_VERSION) }
                 }
-                api.postJson("track/reportStreamingEndJson", payload.toString())
+                QobuzOutbox.Pending(userId, REPORT_END, json = payload.toString(), atMs = now)
             }
         }
-        Log.i("AmpSession", "Qobuz play ${if (report is QobuzPlays.Report.Start) "start" else "end"} reported")
+        QobuzOutbox.send(pending, ::deliver)
+    }
+
+    private suspend fun deliver(report: QobuzOutbox.Pending) {
+        when {
+            report.form != null -> api.postForm(report.path, form = listOf("events" to report.form))
+            report.json != null -> api.postJson(report.path, report.json)
+        }
+        Log.i("AmpSession", "Qobuz play ${if (report.path == REPORT_START) "start" else "end"} reported")
     }
 
     companion object {
@@ -424,6 +436,8 @@ class QobuzClient(
         private const val LIST_PAGE = 500
         private const val FAVORITES_FRESH_MS = 60_000L
         private const val SOFTWARE_VERSION = "AmpQobuz"
+        private const val REPORT_START = "track/reportStreamingStart"
+        private const val REPORT_END = "track/reportStreamingEndJson"
         private val COVER_SIZES = listOf(230, 600)
         private val COVER_SIZE = Regex("""_(\d+|max|org)\.(jpg|jpeg|png)$""")
     }
