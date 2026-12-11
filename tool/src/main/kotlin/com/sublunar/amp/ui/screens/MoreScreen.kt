@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
-import com.sublunar.amp.BuildConfig
+import com.sublunar.ampqobuz.BuildConfig
 import com.sublunar.amp.data.ArtistAlbumOrder
 import com.sublunar.amp.data.StreamProxy
 import com.sublunar.amp.data.descendingByNature

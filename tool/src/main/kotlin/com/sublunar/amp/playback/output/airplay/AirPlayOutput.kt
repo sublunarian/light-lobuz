@@ -2,7 +2,7 @@ package com.sublunar.amp.playback.output.airplay
 
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import com.sublunar.amp.BuildConfig
+import com.sublunar.ampqobuz.BuildConfig
 import com.sublunar.amp.data.RepeatMode
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.log.Log
