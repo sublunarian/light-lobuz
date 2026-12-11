@@ -217,7 +217,7 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
     private fun resultPage(outcome: QobuzSignIn.Outcome): String = when (outcome) {
         is QobuzSignIn.Outcome.SignedIn -> page(
             "Signed in",
-            "<p>AmpQobuz has your Qobuz library now: look at your phone. You can close this page.</p>" +
+            "<p>AmpQ has your Qobuz library now: look at your phone. You can close this page.</p>" +
                 if (outcome.previewsOnly) "<p class=\"small\">This account has no streaming subscription, so only 30-second previews will play.</p>" else "",
         )
         is QobuzSignIn.Outcome.Failed -> page(
@@ -229,7 +229,7 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
     private fun page(title: String, body: String): String = """
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>AmpQobuz · ${html(title)}</title>
+        <title>AmpQ · ${html(title)}</title>
         <style>
           body { font: 18px/1.5 system-ui, sans-serif; max-width: 34em; margin: 3em auto; padding: 0 1em; background: #000; color: #fff; }
           h1 { font-weight: 500; }

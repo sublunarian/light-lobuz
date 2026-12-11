@@ -392,7 +392,7 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // A line higher than its place in the column; the rest stays put.
-                    AppText("AMP", pxSp(LightType.HEADING_PX), modifier = Modifier.offset(y = -px(LightType.DETAIL_LINE_PX)))
+                    AppText("AMPQ", pxSp(LightType.HEADING_PX), modifier = Modifier.offset(y = -px(LightType.DETAIL_LINE_PX)))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AppText("by sublunarian", pxSp(BYLINE_PX), dim = true)
                         AppText("Version ${BuildConfig.VERSION_NAME}", pxSp(LightType.DETAIL_PX), dim = true)
@@ -409,47 +409,13 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         align = TextAlign.Center,
                     )
                 }
-                AppText(
-                    "Amp will always remain free and private for all Light users. " +
-                        "Please consider supporting my work by sponsoring me on GitHub, or buying me a vinyl.",
-                    pxSp(LightType.DETAIL_PX),
-                    lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-                    align = TextAlign.Center,
-                    modifier = Modifier.padding(top = px(54)),
-                )
-                // A tool can neither open a browser nor hand LightOS a link, so
-                // each opens as a QR code for another phone's camera. Centred in
-                // what the page has left below the paragraph, two lines nearer it.
-                Column(
-                    modifier = Modifier.weight(1f).offset(y = -px(2 * LightType.DETAIL_LINE_PX)),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SupportLink("GitHub Sponsors", "github.com/sponsors/sublunarian")
-                    Spacer(Modifier.height(px(LINK_GAP_PX)))
-                    SupportLink("Buy Me a Vinyl", "buymeacoffee.com/sublunarian")
-                }
             }
         }
     }
 }
 
-/** [address] as written, opening as a QR code under [title]. */
-@Composable
-private fun SimpleLightScreen<*>.SupportLink(title: String, address: String) {
-    AppText(
-        address,
-        pxSp(BYLINE_PX),
-        dim = true,
-        modifier = Modifier.appClickable { go { QrScreen(it, title, "https://$address") } },
-    )
-}
-
-/** A step up from the version line under it; the support links share it. */
+/** A step up from the version line under it. */
 private const val BYLINE_PX = 46
-
-/** Two blank lines between the support links. */
-private const val LINK_GAP_PX = 26 + LightType.DETAIL_LINE_PX
 
 /** The sort direction's arrow: about the picker pages' tick, and a multiple of 3 to stay sharp on the LP3. */
 internal const val SORT_ARROW_PX = 76
