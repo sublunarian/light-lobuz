@@ -20,6 +20,7 @@ import com.sublunar.amp.data.Track
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.source.ServerHttp
 import com.sublunar.amp.source.serverJson
+import kotlin.math.abs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -371,7 +372,7 @@ class QobuzClient(
         positionMs: Long,
         durationMs: Long,
     ) {
-        QobuzPlays.heard(sessionId, songId, state, durationMs)?.let { send(it) }
+        QobuzPlays.heard(sessionId, songId, state, positionMs, durationMs).forEach { send(it) }
     }
 
     private suspend fun send(report: QobuzPlays.Report) {
@@ -463,9 +464,12 @@ internal object QobuzStreams {
 }
 
 /**
- * Plays as Qobuz counts them: a start when a song begins to sound, and, when
- * it stops, how long it was listened to. Kept across clients, so a client
- * rebuilt mid-song still reports the end of a play another one started.
+ * Plays as Qobuz counts them, as its web player reports them: a start when a
+ * song begins to sound, and an end for each stretch of it heard unbroken,
+ * closed by a pause, a seek or the song's end. A song paused halfway is
+ * counted when it is paused, not only if it is ever finished. Kept across
+ * clients, so a client rebuilt mid-song still reports the end of a play
+ * another one started.
  */
 internal object QobuzPlays {
     sealed interface Report {
@@ -473,41 +477,84 @@ internal object QobuzPlays {
         data class End(val blob: String, val contextId: String, val startedAtIso: String, val listenedS: Long) : Report
     }
 
-    private class Play(val trackId: String, val startedAtMs: Long, val contextId: String) {
-        var startSent = false
+    /** One stretch of a play, and the time it has sounded; a wait for the network doesn't count. */
+    private class Stretch(val startedAtMs: Long) {
         var listenedMs = 0L
         var soundingSinceMs: Long? = null
     }
 
+    private class Play(val trackId: String, val contextId: String) {
+        var startSent = false
+        var stretch: Stretch? = null
+        var positionMs = 0L
+        var positionAtMs = 0L
+    }
+
     private val plays = HashMap<String, Play>()
 
-    /** What to tell Qobuz now that session [sessionId] of [trackId] is in [state], if anything. */
+    /** What to tell Qobuz now that session [sessionId] of [trackId] is in [state] at [positionMs], oldest first. */
     @Synchronized
-    fun heard(sessionId: String, trackId: String, state: TimelineState, durationMs: Long): Report? {
-        val now = System.currentTimeMillis()
-        val play = plays.getOrPut(sessionId) { Play(trackId, now, java.util.UUID.randomUUID().toString()) }
-        play.soundingSinceMs?.let { play.listenedMs += now - it }
-        play.soundingSinceMs = if (state == TimelineState.PLAYING) now else null
-        return when (state) {
-            TimelineState.PLAYING -> if (play.startSent) {
-                null
-            } else {
-                play.startSent = true
-                val format = QobuzStreams.blobFor(trackId)?.second ?: QobuzClient.FLAC_CD
-                Report.Start(trackId, now / 1000, format)
-            }
-            TimelineState.STOPPED -> {
-                plays.remove(sessionId)
-                val listened = play.listenedMs.coerceAtMost(durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE) / 1000
-                val blob = QobuzStreams.blobFor(trackId)?.first
-                if (!play.startSent || listened <= 0 || blob == null) {
-                    if (play.startSent && blob == null) Log.w("AmpSession", "Qobuz play not reported: no blob came with its stream")
-                    null
-                } else {
-                    Report.End(blob, play.contextId, java.time.Instant.ofEpochMilli(play.startedAtMs).toString(), listened)
-                }
-            }
-            else -> null
+    fun heard(
+        sessionId: String,
+        trackId: String,
+        state: TimelineState,
+        positionMs: Long,
+        durationMs: Long,
+        now: Long = System.currentTimeMillis(),
+    ): List<Report> {
+        val play = plays.getOrPut(sessionId) { Play(trackId, java.util.UUID.randomUUID().toString()) }
+        val stretch = play.stretch
+        // A seek while it sounds: the place moved further than the time that passed.
+        val sounding = stretch?.soundingSinceMs
+        val jumped = sounding != null && abs(positionMs - (play.positionMs + now - play.positionAtMs)) > SEEK_JUMP_MS
+        if (stretch != null && sounding != null) {
+            stretch.listenedMs += now - sounding
+            stretch.soundingSinceMs = null
         }
+        play.positionMs = positionMs
+        play.positionAtMs = now
+        val reports = mutableListOf<Report>()
+        when (state) {
+            TimelineState.PLAYING -> {
+                if (!play.startSent) {
+                    play.startSent = true
+                    val format = QobuzStreams.blobFor(trackId)?.second ?: QobuzClient.FLAC_CD
+                    reports += Report.Start(trackId, now / 1000, format)
+                }
+                if (jumped) end(play, durationMs)?.let { reports += it }
+                (play.stretch ?: Stretch(now).also { play.stretch = it }).soundingSinceMs = now
+            }
+            // The stretch goes on once the sound comes back; the wait isn't listening.
+            TimelineState.BUFFERING -> Unit
+            TimelineState.PAUSED -> end(play, durationMs)?.let { reports += it }
+            TimelineState.STOPPED -> {
+                end(play, durationMs)?.let { reports += it }
+                plays.remove(sessionId)
+            }
+        }
+        return reports
     }
+
+    /** The end of [play]'s stretch, if one was going and it was heard for a second or more. */
+    private fun end(play: Play, durationMs: Long): Report.End? {
+        val stretch = play.stretch ?: return null
+        play.stretch = null
+        val listened = stretch.listenedMs.coerceAtMost(durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE) / 1000
+        if (!play.startSent || listened <= 0) return null
+        val blob = QobuzStreams.blobFor(play.trackId)?.first
+        if (blob == null) {
+            Log.w("AmpSession", "Qobuz play not reported: no blob came with its stream")
+            return null
+        }
+        return Report.End(blob, play.contextId, isoMillis(stretch.startedAtMs), listened)
+    }
+
+    /** The web player's own timestamps: UTC, always with the milliseconds, which Instant.toString() leaves out at .000. */
+    internal fun isoMillis(atMs: Long): String = ISO_MILLIS.format(java.time.Instant.ofEpochMilli(atMs))
+
+    private val ISO_MILLIS = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+        .withZone(java.time.ZoneOffset.UTC)
+
+    /** Further than this from where the time passed would have the song is a seek; heartbeats come every 10 s. */
+    private const val SEEK_JUMP_MS = 4_000L
 }
