@@ -68,6 +68,8 @@ interface SourceProvider {
     /** Music that is files on this phone — see [PhoneLibrary]. Null for every kind with a server. */
     val phoneLibrary: PhoneLibrary? get() = null
 
+    /** Where this kind may keep files of its own, handed over as the app starts. */
+    fun attach(filesDir: java.io.File) {}
 
     /**
      * Somewhere else a source of this kind can play to, besides what the
@@ -128,4 +130,6 @@ data class SourceCapabilities(
     val artistRatings: Boolean = false,
     /** Whether its artists come with photos — see MusicSource.supportsArtistPhotos. */
     val artistPhotos: Boolean = true,
+    /** Whether it is a catalogue with lists of its own — see MusicSource.supportsCatalogue. */
+    val catalogue: Boolean = false,
 )

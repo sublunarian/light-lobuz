@@ -43,7 +43,14 @@ object QobuzProvider : SourceProvider {
         libraries = false,
         releaseTypes = true,
         popularSongs = false,
+        catalogue = true,
     )
+
+    /** The web player's keys, and the play reports waiting to go. */
+    override fun attach(filesDir: java.io.File) {
+        QobuzKeyStore.attach(filesDir)
+        QobuzOutbox.attach(filesDir)
+    }
 
     override fun createClient(source: MusicSource): MusicServer? =
         if (source.token.isBlank() || source.userId.isBlank()) null else QobuzClient(source.token, source.userId)

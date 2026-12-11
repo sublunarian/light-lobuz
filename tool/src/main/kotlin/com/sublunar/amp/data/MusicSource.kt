@@ -392,6 +392,12 @@ data class MusicSource(
     val supportsArtistPhotos: Boolean get() = capabilities.artistPhotos
 
     /**
+     * A streaming catalogue rather than a library of one's own (Qobuz): its
+     * library home lists what was added, what is followed and what is new.
+     */
+    val supportsCatalogue: Boolean get() = capabilities.catalogue
+
+    /**
      * A radio seeded by one song — see [MusicServer.getSimilarSongs]. Every
      * server has one: Subsonic's `getSimilarSongs`, Plex's stations, Jellyfin's
      * instant mix. The phone's own files have no one to ask.

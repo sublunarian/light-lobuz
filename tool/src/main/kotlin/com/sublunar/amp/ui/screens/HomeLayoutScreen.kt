@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalDensity
 import com.sublunar.amp.App
 import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.HomeLayout
-import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.ui.components.AutoScroll
 import com.sublunar.amp.ui.components.DragHandle
 import com.sublunar.amp.ui.components.SEVEN_ROW_PX
@@ -54,7 +53,7 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val hidden = buildSet {
             if (sources.none { it.supportsDownloads }) add(HomeCategory.DOWNLOADED)
             // A catalogue's alone: only Qobuz lists what is followed, everything by when, and what is new.
-            if (sources.none { it.kind == SourceKind.QOBUZ }) {
+            if (sources.none { it.supportsCatalogue }) {
                 add(HomeCategory.FOLLOWING)
                 add(HomeCategory.RECENT)
                 add(HomeCategory.NEW_RELEASES)
