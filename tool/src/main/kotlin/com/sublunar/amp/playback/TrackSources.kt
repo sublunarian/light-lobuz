@@ -266,7 +266,11 @@ internal class TrackSources(
         // that can still be heard.
         val decision: (suspend () -> Unit)? =
             if (decideFirst) ({ serverClient.value?.prepareStream(track.id, format, sid) }) else null
-        return App.streamProxy.wrap(url, group = track.id, prepare = decision).also { urlFormats[it] = format }
+        // A server whose file addresses expire (Qobuz) is asked for one each
+        // time the door opens the stream — again, of whichever client is current.
+        val resolve: (suspend (Boolean) -> String)? =
+            if (client.resolvesStreams) ({ fresh -> (serverClient.value ?: client).resolveStreamUrl(url, fresh) }) else null
+        return App.streamProxy.wrap(url, group = track.id, prepare = decision, resolve = resolve).also { urlFormats[it] = format }
     }
 
     /**

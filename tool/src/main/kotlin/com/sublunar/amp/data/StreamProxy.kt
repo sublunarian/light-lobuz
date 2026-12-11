@@ -105,11 +105,21 @@ class StreamProxy(
      * retry — so nothing in front of it can know when that is. Not for the
      * door's own pickups after a break, which continue a request already
      * settled.
+     *
+     * [resolve], where given, is what [url] stands for: the address to fetch
+     * is asked of it each time the stream is opened, the door's own pickups
+     * included, and asked again, fresh, when the server turns the one it gave
+     * away — for a server whose file addresses expire. See MusicServer.resolveStreamUrl.
      */
-    fun wrap(url: String, group: String? = null, prepare: (suspend () -> Unit)? = null): String {
+    fun wrap(
+        url: String,
+        group: String? = null,
+        prepare: (suspend () -> Unit)? = null,
+        resolve: (suspend (fresh: Boolean) -> String)? = null,
+    ): String {
         if (url.isEmpty()) return url
         val on = _state.value as? State.On ?: return UNAVAILABLE_URL
-        return "http://$HOST:${on.port}$STREAM_PATH${tokens.tokenFor(url, group, prepare)}"
+        return "http://$HOST:${on.port}$STREAM_PATH${tokens.tokenFor(url, group, prepare, resolve)}"
     }
 
     /** Whether [wrap] is handing out this door's addresses, and so whether anything can stream. */
@@ -265,7 +275,6 @@ class StreamProxy(
      * then start the song again from the top.
      */
     private fun stream(target: Target, range: String?, headOnly: Boolean, output: OutputStream) {
-        val url = target.url
         val group = target.group
         if (!gateOpen()) {
             remember(group, headOnly, Outcome.Refused)
@@ -290,11 +299,23 @@ class StreamProxy(
                     .fold({ if (it == null) "timed out" else "ok" }, { "failed" })
             }
         }
-        val firstCall = request(url, range)
+        var url = addressOf(target, fresh = false) ?: run {
+            remember(group, headOnly, Outcome.Unreachable)
+            throw IOException("no address for the stream")
+        }
+        var firstCall = request(url, range)
         val kind = endpointKind(firstCall.request().url.encodedPath)
         val askedAtMs = monotonicMs()
         val first: Response = try {
-            firstCall.execute()
+            firstCall.execute().let { answer ->
+                if (target.resolve == null || answer.code !in TURNED_AWAY) return@let answer
+                // The address the server gave has expired or been withdrawn: ask for another, once.
+                log("upstream ${answer.code} for $kind — asking for a fresh address")
+                answer.close()
+                url = addressOf(target, fresh = true) ?: throw IOException("no fresh address for the stream")
+                firstCall = request(url, range)
+                firstCall.execute()
+            }
         } catch (e: IOException) {
             // Dropping the connection is the answer — see above — but the
             // player only ever learns "network error", so the cause is said here.
@@ -328,7 +349,7 @@ class StreamProxy(
         }
 
         val pipe = Pipe(readAheadBytes())
-        val feeder = Feeder(url, firstCall, first, pipe)
+        val feeder = Feeder(url, firstCall, first, pipe, target)
         if (group != null) live[group] = feeder
         val feeding = Thread(feeder::run, "amp-proxy-feed").apply {
             isDaemon = true
@@ -400,10 +421,11 @@ class StreamProxy(
      * the player is left to its own recovery, which is what it had before.
      */
     private inner class Feeder(
-        private val url: String,
+        private var url: String,
         firstCall: Call,
         private val first: Response,
         private val pipe: Pipe,
+        private val target: Target,
     ) : Runnable {
         /** Set by [cancel]: the player went, or a newer request for the track retired this one. */
         @Volatile var cancelled = false
@@ -425,6 +447,10 @@ class StreamProxy(
 
         @Volatile var pickups = 0
             private set
+
+        /** The last address handed out was turned away: the next pickup asks for a fresh one, once. */
+        private var staleAddress = false
+        private var refetched = false
         private val headOfStream = ByteArrayOutputStream()
         private val tailOfStream = TailRing(OVERLAP_BYTES)
 
@@ -506,6 +532,9 @@ class StreamProxy(
                 pickups++
                 if (cancelled) return null
                 try {
+                    // A server whose addresses expire is asked for the current one.
+                    if (target.resolve != null) url = addressOf(target, fresh = staleAddress) ?: url
+                    staleAddress = false
                     val next = request(url, "bytes=$at-", ifRange = validator)
                     call = next
                     if (cancelled) {
@@ -526,9 +555,15 @@ class StreamProxy(
                         return stream
                     }
                     log("upstream broke at $at, pickup #$pickups refused (${response.code})")
-                    // Refused is final: the same server will say the same thing
+                    // An expired address is asked for afresh, once; otherwise
+                    // refused is final: the same server will say the same thing
                     // again. Only a failure is retried.
                     runCatching { response.close() }
+                    if (target.resolve != null && response.code in TURNED_AWAY && !refetched) {
+                        refetched = true
+                        staleAddress = true
+                        continue
+                    }
                     return null
                 } catch (e: IOException) {
                     if (cancelled) return null
@@ -714,7 +749,24 @@ class StreamProxy(
         contentRange.substringAfter("bytes ", "").substringBefore('-').trim().toLongOrNull()
 
     /** Where a token leads, what it is a stream of, and what to settle before fetching it — see [wrap]. */
-    private class Target(val url: String, val group: String?, val prepare: (suspend () -> Unit)?)
+    private class Target(
+        val url: String,
+        val group: String?,
+        val prepare: (suspend () -> Unit)?,
+        val resolve: (suspend (fresh: Boolean) -> String)? = null,
+    )
+
+    /**
+     * Where [target] is fetched from now: its own address, or the one its
+     * server hands out for it at this moment — see [wrap]. Null when none
+     * could be had in time.
+     */
+    private fun addressOf(target: Target, fresh: Boolean): String? {
+        val resolve = target.resolve ?: return target.url
+        return runCatching { runBlocking { withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolve(fresh) } } }
+            .onFailure { log("no stream address: ${it.logName()}") }
+            .getOrNull()
+    }
 
     /** Unguessable names for upstream URLs, stable per URL so an unchanged queue stays unchanged. */
     private class TokenTable {
@@ -729,9 +781,14 @@ class StreamProxy(
         private val random = SecureRandom()
 
         @Synchronized
-        fun tokenFor(url: String, group: String?, prepare: (suspend () -> Unit)?): String = byUrl.getOrPut(url) {
+        fun tokenFor(
+            url: String,
+            group: String?,
+            prepare: (suspend () -> Unit)?,
+            resolve: (suspend (fresh: Boolean) -> String)? = null,
+        ): String = byUrl.getOrPut(url) {
             ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-                .also { byToken[it] = Target(url, group, prepare) }
+                .also { byToken[it] = Target(url, group, prepare, resolve) }
         }
 
         @Synchronized
@@ -773,6 +830,12 @@ class StreamProxy(
         private const val FEEDER_JOIN_MS = 2_000L
         /** The longest a stream waits on what [wrap]'s prepare settles — the same as a press of play waits. */
         private const val PREPARE_TIMEOUT_MS = 2_000L
+
+        /** How long a stream's address may take to be had, Qobuz's signed request included. */
+        private const val RESOLVE_TIMEOUT_MS = 10_000L
+
+        /** What an expired or withdrawn file address answers. */
+        private val TURNED_AWAY = setOf(401, 403, 410)
         private val END = ByteArray(0)
         private val PASSED_ON = listOf("Content-Type", "Content-Range", "Accept-Ranges")
 
