@@ -85,6 +85,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         val rowMark by App.settings.rowMark.state.collectAsState()
         val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
+        val radioAfterQueue by App.settings.radioAfterQueue.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
@@ -104,6 +105,13 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                     }
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
+                if (sources.any { it.supportsRadio }) {
+                    item {
+                        ToggleRow("Radio After Queue Ends", radioAfterQueue) {
+                            App.scope.launch { App.settings.radioAfterQueue.set(!radioAfterQueue) }
+                        }
+                    }
+                }
             }
         }
     }

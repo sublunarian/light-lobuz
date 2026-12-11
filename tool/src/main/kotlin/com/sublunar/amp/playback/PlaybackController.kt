@@ -352,6 +352,20 @@ class PlaybackController(
         handleReady = { player?.availability?.value == LightAudioPlayerAvailability.Ready },
     )
 
+    /** Songs that follow once the queue runs out — see [QueueRadio]. */
+    private val queueRadio = QueueRadio(
+        scope = scope,
+        queue = _queue,
+        index = _index,
+        isPlaying = _isPlaying,
+        repeatMode = _repeatMode,
+        allowed = {
+            App.settings.radioAfterQueue.state.value && App.source.value.supportsRadio && App.rules.value.mayStream
+        },
+        find = { App.library.radioAfter(it) },
+        append = ::addToQueue,
+    )
+
     /** Where each track plays from, and what has failed — see [TrackSources]. */
     private val sources = TrackSources(serverClient, downloads, reports::streamSessionIdFor)
 
@@ -639,6 +653,7 @@ class PlaybackController(
             }
         }
         reports.follow(bound)
+        queueRadio.follow(bound)
         _bound.value = true
     }
 

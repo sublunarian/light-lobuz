@@ -765,6 +765,28 @@ class LibraryRepository(
         return if (similar.isEmpty()) emptyList() else listOf(seed) + similar
     }
 
+    /**
+     * Songs to go on with once [queue] runs out: like its last few, none it
+     * holds. A catalogue picks them from all its last few, as its own apps do;
+     * another server goes on from the last one. Library rows stand in for the
+     * server's where they are the same song, as in [radioFrom].
+     */
+    suspend fun radioAfter(queue: List<Track>): List<Track> {
+        val client = serverClient.value ?: return emptyList()
+        val seeds = queue.filterNot { PhoneFiles.isPhoneFile(it.id) }.takeLast(RADIO_SEEDS)
+        if (seeds.isEmpty()) return emptyList()
+        val held = queue.mapTo(HashSet()) { it.id }
+        val answered = if (client is CatalogueServer) {
+            client.catalogueRadio(seeds.map { it.id }, held, RADIO_ADDED)
+        } else {
+            client.getSimilarSongs(seeds.last().id)
+        }
+        val fresh = answered.filter { it.id !in held }.distinctBy { it.id }.take(RADIO_ADDED)
+        val named = fresh.mapTo(HashSet()) { it.id }
+        val byId = tracks.value.filter { it.id in named }.associateBy { it.id }
+        return fresh.map { byId[it.id] ?: it }
+    }
+
     /** The albums [songs] are on, as a discography: oldest release first, undated last. */
     fun albumsOf(songs: List<Track>): List<Album> {
         val albumIds = songs.mapNotNullTo(HashSet()) { it.albumId }
@@ -1202,6 +1224,12 @@ class LibraryRepository(
         private const val SYNC_REREAD_MS = 10_000L
 
         private const val SEARCH_LIMIT = 100
+
+        /** How many of a queue's last songs a radio after it is seeded with: as many as Qobuz's apps send. */
+        private const val RADIO_SEEDS = 5
+
+        /** How many songs a radio after the queue adds at a time: more come when the last of them starts. */
+        private const val RADIO_ADDED = 15
 
         /** How long the lists must stand still before [holdings] takes them in. */
         private const val HOLDINGS_SETTLE_MS = 400L

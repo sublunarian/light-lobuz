@@ -599,6 +599,9 @@ class AppSettings(
     /** The cover on the player. */
     val nowPlayingArtwork: Pref<Boolean> = bool("pref.nowPlayingArtwork", true)
 
+    /** When a queue's last song starts, songs like the queue's last few follow it — see QueueRadio. */
+    val radioAfterQueue: Pref<Boolean> = bool("pref.radioAfterQueue", true)
+
     /** An artist's photo at the top of their page. */
     val artistPageArtwork: Pref<Boolean> = bool("pref.artistPageArtwork", true)
 
