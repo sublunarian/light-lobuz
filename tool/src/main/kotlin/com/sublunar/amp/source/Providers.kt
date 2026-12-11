@@ -6,6 +6,7 @@ import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.source.jellyfin.JellyfinProvider
 import com.sublunar.amp.source.local.LocalProvider
 import com.sublunar.amp.source.plex.PlexProvider
+import com.sublunar.amp.source.qobuz.QobuzProvider
 import com.sublunar.amp.source.subsonic.SubsonicProvider
 
 /**
@@ -15,15 +16,15 @@ import com.sublunar.amp.source.subsonic.SubsonicProvider
  * its [SourceKind] entry, which is the name its sources are stored under.
  */
 object Providers {
-    val all: List<SourceProvider> = listOf(LocalProvider, PlexProvider, JellyfinProvider, SubsonicProvider)
+    val all: List<SourceProvider> = listOf(QobuzProvider, LocalProvider, PlexProvider, JellyfinProvider, SubsonicProvider)
 
     private val byKind = all.associateBy { it.kind }
 
     /**
-     * Subsonic last, so its line naming the servers it covers hangs into the
-     * space below the list; Bandcamp, which needs no server, still comes first.
+     * AmpQobuz offers Qobuz alone. The other kinds stay known, so the code
+     * shared with Amp keeps working, but none of them can be added.
      */
-    private val addOrder: List<SourceProvider> = listOf(LocalProvider, JellyfinProvider, PlexProvider, SubsonicProvider)
+    private val addOrder: List<SourceProvider> = listOf(QobuzProvider)
 
     /** The provider for [kind]. Every kind has one — ProvidersTest fails the build otherwise. */
     fun of(kind: SourceKind): SourceProvider = byKind.getValue(kind)

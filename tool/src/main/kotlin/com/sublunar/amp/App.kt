@@ -563,6 +563,7 @@ object App {
                 "heap ${Runtime.getRuntime().maxMemory() shr 20} MB",
         )
         ToolManagerFolders.attach(context.filesDir)
+        com.sublunar.amp.source.qobuz.QobuzKeyStore.attach(context.filesDir)
         Providers.all.forEach { it.phoneLibrary?.attach(context.filesDir) }
         StallWatch.start()
         if (!coreReady) {

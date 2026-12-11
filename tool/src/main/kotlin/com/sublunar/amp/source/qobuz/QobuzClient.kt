@@ -1,0 +1,357 @@
+package com.sublunar.amp.source.qobuz
+
+import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.ArtistRef
+import com.sublunar.amp.data.LikeTarget
+import com.sublunar.amp.data.MusicFolder
+import com.sublunar.amp.data.MusicServer
+import com.sublunar.amp.data.Playlist
+import com.sublunar.amp.data.Starred
+import com.sublunar.amp.data.StreamFormat
+import com.sublunar.amp.data.TimelineState
+import com.sublunar.amp.data.Track
+import com.sublunar.amp.log.Log
+import com.sublunar.amp.source.ServerHttp
+import com.sublunar.amp.source.serverJson
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * One Qobuz account, as a library: its favorites and its playlists.
+ *
+ * The library is what the account has favorited — albums, the albums of
+ * favorited tracks, so those tracks have somewhere to live — and every album
+ * whole. Streams are asked for at play time, since Qobuz's file URLs expire,
+ * and every play is reported back as the web player reports it.
+ */
+class QobuzClient(
+    token: String,
+    private val userId: String,
+) : MusicServer {
+
+    private val http = ServerHttp()
+    private val api = QobuzApi(http, token)
+
+    override fun close() = http.close()
+
+    /** Cheap, and needs the account: an expired sign-in answers 401 here. */
+    override suspend fun ping() {
+        api.get("favorite/getUserFavoriteIds", quick = true)
+    }
+
+    // --- Library ---------------------------------------------------------------
+
+    /** One library per account: Qobuz has no shelves to choose between. */
+    override suspend fun getMusicFolders(): List<MusicFolder> = emptyList()
+
+    override suspend fun getAllAlbums(musicFolderId: String?): List<Album> {
+        val favorites = favorites()
+        val liked = favorites.albums.map { it.toAlbum(liked = true) }
+        val likedIds = liked.mapTo(HashSet()) { it.id }
+        val ofLikedTracks = favorites.tracks.mapNotNull { it.album }
+            .filter { it.id.isNotBlank() && it.id !in likedIds }
+            .map { it.toAlbum(liked = false) }
+        return (liked + ofLikedTracks).distinctBy { it.id }
+    }
+
+    /** The whole album. Since July 2026 Qobuz lists an album's tracks only when asked for a page of them. */
+    override suspend fun getAlbumTracks(albumId: String): List<Track> {
+        val tracks = mutableListOf<Track>()
+        var offset = 0
+        do {
+            val album = serverJson.decodeFromString<QobuzAlbum>(
+                api.get("album/get", listOf("album_id" to albumId, "offset" to "$offset", "limit" to "$ALBUM_PAGE")),
+            )
+            val page = album.tracks ?: break
+            tracks += page.items.map { it.toTrack(onAlbum = album) }
+            offset += page.items.size
+        } while (page.items.isNotEmpty() && offset < page.total)
+        return tracks
+    }
+
+    override suspend fun getStarred(musicFolderId: String?): Starred {
+        val favorites = favorites()
+        return Starred(
+            songIds = favorites.tracks.mapTo(HashSet()) { it.id.toString() },
+            albumIds = favorites.albums.mapTo(HashSet()) { it.id },
+            artistNames = favorites.artists.mapNotNullTo(HashSet()) { it.name },
+        )
+    }
+
+    /** The followed artists, and those of favorited albums: the ones a like can name. */
+    override suspend fun getArtistIndex(musicFolderId: String?): List<ArtistRef> {
+        val favorites = favorites()
+        val artists = favorites.artists + favorites.albums.mapNotNull { it.artist }
+        return artists.filter { it.id != 0L && !it.name.isNullOrBlank() }
+            .distinctBy { it.id }
+            .map { ArtistRef(id = it.id.toString(), name = it.name.orEmpty(), imageId = it.image?.large) }
+    }
+
+    override suspend fun setLiked(target: LikeTarget, id: String, liked: Boolean) {
+        val field = when (target) {
+            LikeTarget.SONG -> "track_ids"
+            LikeTarget.ALBUM -> "album_ids"
+            LikeTarget.ARTIST -> "artist_ids"
+        }
+        api.postForm(if (liked) "favorite/create" else "favorite/delete", form = listOf(field to id))
+        favoritesLock.withLock { favoritesRead = null }
+    }
+
+    override suspend fun getPlaylists(): List<Playlist> {
+        val playlists = mutableListOf<QobuzPlaylist>()
+        var offset = 0
+        do {
+            val page = serverJson.decodeFromString<QobuzUserPlaylists>(
+                api.get("playlist/getUserPlaylists", listOf("offset" to "$offset", "limit" to "$LIST_PAGE")),
+            ).playlists ?: break
+            playlists += page.items
+            offset += page.items.size
+        } while (page.items.isNotEmpty() && offset < page.total)
+        return playlists.map { it.toPlaylist(userId) }
+    }
+
+    override suspend fun getPlaylistTracks(id: String): List<Track> {
+        val tracks = mutableListOf<Track>()
+        var offset = 0
+        do {
+            val playlist = serverJson.decodeFromString<QobuzPlaylist>(
+                api.get(
+                    "playlist/get",
+                    listOf("playlist_id" to id, "extra" to "tracks", "offset" to "$offset", "limit" to "$LIST_PAGE"),
+                ),
+            )
+            val page = playlist.tracks ?: break
+            tracks += page.items.map { it.toTrack() }
+            offset += page.items.size
+        } while (page.items.isNotEmpty() && offset < page.total)
+        return tracks
+    }
+
+    // --- Favorites, read once for a sync's several questions --------------------
+
+    private class Favorites(val albums: List<QobuzAlbum>, val tracks: List<QobuzTrack>, val artists: List<QobuzArtist>)
+
+    private val favoritesLock = Mutex()
+    private var favoritesRead: Pair<Long, Favorites>? = null
+
+    private suspend fun favorites(): Favorites = favoritesLock.withLock {
+        favoritesRead?.takeIf { System.currentTimeMillis() - it.first < FAVORITES_FRESH_MS }?.let { return it.second }
+        val read = Favorites(
+            albums = favoritePages("albums") { it.albums },
+            tracks = favoritePages("tracks") { it.tracks },
+            artists = favoritePages("artists") { it.artists },
+        )
+        favoritesRead = System.currentTimeMillis() to read
+        read
+    }
+
+    private suspend fun <T> favoritePages(type: String, pick: (QobuzFavorites) -> QobuzPage<T>?): List<T> {
+        val items = mutableListOf<T>()
+        var offset = 0
+        do {
+            val page = pick(
+                serverJson.decodeFromString<QobuzFavorites>(
+                    api.get("favorite/getUserFavorites", listOf("type" to type, "offset" to "$offset", "limit" to "$LIST_PAGE")),
+                ),
+            ) ?: break
+            items += page.items
+            offset += page.items.size
+        } while (page.items.isNotEmpty() && offset < page.total)
+        return items
+    }
+
+    // --- Media -----------------------------------------------------------------
+
+    /**
+     * Not an address yet: what to ask Qobuz for when the stream is opened —
+     * see [resolveStreamUrl]. Qobuz's own addresses expire, and a queue lives
+     * for hours.
+     */
+    override fun streamUrl(
+        track: Track,
+        format: StreamFormat,
+        timeOffsetSeconds: Int,
+        estimateContentLength: Boolean,
+        sessionId: String?,
+    ): String = "$STREAM_SCHEME${track.id}/${formatId(format)}"
+
+    override val resolvesStreams: Boolean get() = true
+
+    override suspend fun resolveStreamUrl(url: String, fresh: Boolean): String {
+        val (trackId, format) = url.removePrefix(STREAM_SCHEME).split('/').let { it[0] to it[1].toInt() }
+        return QobuzStreams.address(trackId, format, fresh) {
+            serverJson.decodeFromString<QobuzFileUrl>(
+                api.signedGet(
+                    "track",
+                    "getFileUrl",
+                    listOf("track_id" to trackId, "format_id" to "$format", "intent" to "stream"),
+                ),
+            )
+        }
+    }
+
+    override fun coverArtUrl(coverArtId: String?): String? = coverArtId
+
+    /** Qobuz keeps each cover at a few fixed sizes, named in the file: the smallest that covers [maxSizePx]. */
+    override fun coverArtUrl(coverArtId: String?, maxSizePx: Int): String? {
+        coverArtId ?: return null
+        val size = COVER_SIZES.firstOrNull { it >= maxSizePx } ?: COVER_SIZES.last()
+        return COVER_SIZE.replace(coverArtId) { "_$size.${it.groupValues[2]}" }
+    }
+
+    /** A Qobuz cover's address names the release, which a new picture would replace. */
+    override fun coverIdVersioned(coverArtId: String): Boolean = true
+
+    // --- Reporting plays ---------------------------------------------------------
+
+    override suspend fun reportTimeline(
+        sessionId: String,
+        songId: String,
+        state: TimelineState,
+        positionMs: Long,
+        durationMs: Long,
+    ) {
+        QobuzPlays.heard(sessionId, songId, state, durationMs)?.let { send(it) }
+    }
+
+    private suspend fun send(report: QobuzPlays.Report) {
+        when (report) {
+            is QobuzPlays.Report.Start -> {
+                val events = buildJsonArray {
+                    addJsonObject {
+                        put("track_id", report.trackId.toLongOrNull() ?: 0L)
+                        put("date", report.startedAtS)
+                        put("user_id", userId.toLongOrNull() ?: 0L)
+                        put("format_id", report.formatId)
+                    }
+                }
+                api.postForm("track/reportStreamingStart", form = listOf("events" to events.toString()))
+            }
+            is QobuzPlays.Report.End -> {
+                val payload = buildJsonObject {
+                    putJsonArray("events") {
+                        addJsonObject {
+                            put("blob", report.blob)
+                            put("track_context_uuid", report.contextId)
+                            put("start_stream", report.startedAtIso)
+                            put("online", true)
+                            put("local", false)
+                            put("duration", report.listenedS)
+                        }
+                    }
+                    putJsonObject("renderer_context") { put("software_version", SOFTWARE_VERSION) }
+                }
+                api.postJson("track/reportStreamingEndJson", payload.toString())
+            }
+        }
+        Log.i("AmpSession", "Qobuz play ${report::class.simpleName?.lowercase()} reported")
+    }
+
+    companion object {
+        /** What [streamUrl] hands out: a track and a format, for the door to turn into Qobuz's address. */
+        const val STREAM_SCHEME = "qobuz:"
+
+        /** Qobuz's own numbers: MP3 at 320 kbps, and FLAC at CD quality — the most the LP3 can play. */
+        fun formatId(format: StreamFormat): Int = if (format == StreamFormat.MP3) MP3_320 else FLAC_CD
+
+        const val MP3_320 = 5
+        const val FLAC_CD = 6
+
+        private const val ALBUM_PAGE = 100
+        private const val LIST_PAGE = 500
+        private const val FAVORITES_FRESH_MS = 60_000L
+        private const val SOFTWARE_VERSION = "AmpQobuz"
+        private val COVER_SIZES = listOf(230, 600)
+        private val COVER_SIZE = Regex("""_(\d+|max|org)\.(jpg|jpeg|png)$""")
+    }
+}
+
+/**
+ * Qobuz's file addresses, kept for the few minutes they stay good, so the
+ * player's reads ahead and the door's pickups don't each ask again; and the
+ * blob each came with, which the play is reported with afterwards.
+ */
+internal object QobuzStreams {
+    private class Known(val url: String, val atMs: Long, val sample: Boolean)
+
+    private val known = HashMap<String, Known>()
+    private val blobs = object : LinkedHashMap<String, Pair<String, Int>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, Int>>?) = size > BLOBS_KEPT
+    }
+
+    suspend fun address(trackId: String, format: Int, fresh: Boolean, ask: suspend () -> QobuzFileUrl): String {
+        val key = "$trackId/$format"
+        if (!fresh) synchronized(this) { known[key] }?.takeIf { System.currentTimeMillis() - it.atMs < GOOD_FOR_MS }?.let { return it.url }
+        val answer = ask()
+        val url = answer.url?.takeIf { it.isNotBlank() }
+            ?: throw QobuzException("Qobuz won't stream this track (${answer.restrictions.mapNotNull { it.code }.joinToString().ifEmpty { "no reason given" }})", 403)
+        if (answer.sample) Log.i("AmpSession", "Qobuz offers only the 30-second preview of this track")
+        synchronized(this) {
+            known[key] = Known(url, System.currentTimeMillis(), answer.sample)
+            answer.blob?.let { blobs[trackId] = it to (answer.formatId ?: format) }
+        }
+        return url
+    }
+
+    /** The blob and the format Qobuz last streamed [trackId] in, for its play report. */
+    fun blobFor(trackId: String): Pair<String, Int>? = synchronized(this) { blobs[trackId] }
+
+    private const val GOOD_FOR_MS = 10 * 60_000L
+    private const val BLOBS_KEPT = 64
+}
+
+/**
+ * Plays as Qobuz counts them: a start when a song begins to sound, and, when
+ * it stops, how long it was listened to. Kept across clients, so a client
+ * rebuilt mid-song still reports the end of a play another one started.
+ */
+internal object QobuzPlays {
+    sealed interface Report {
+        data class Start(val trackId: String, val startedAtS: Long, val formatId: Int) : Report
+        data class End(val blob: String, val contextId: String, val startedAtIso: String, val listenedS: Long) : Report
+    }
+
+    private class Play(val trackId: String, val startedAtMs: Long, val contextId: String) {
+        var startSent = false
+        var listenedMs = 0L
+        var soundingSinceMs: Long? = null
+    }
+
+    private val plays = HashMap<String, Play>()
+
+    /** What to tell Qobuz now that session [sessionId] of [trackId] is in [state], if anything. */
+    @Synchronized
+    fun heard(sessionId: String, trackId: String, state: TimelineState, durationMs: Long): Report? {
+        val now = System.currentTimeMillis()
+        val play = plays.getOrPut(sessionId) { Play(trackId, now, java.util.UUID.randomUUID().toString()) }
+        play.soundingSinceMs?.let { play.listenedMs += now - it }
+        play.soundingSinceMs = if (state == TimelineState.PLAYING) now else null
+        return when (state) {
+            TimelineState.PLAYING -> if (play.startSent) {
+                null
+            } else {
+                play.startSent = true
+                val format = QobuzStreams.blobFor(trackId)?.second ?: QobuzClient.FLAC_CD
+                Report.Start(trackId, now / 1000, format)
+            }
+            TimelineState.STOPPED -> {
+                plays.remove(sessionId)
+                val listened = play.listenedMs.coerceAtMost(durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE) / 1000
+                val blob = QobuzStreams.blobFor(trackId)?.first
+                if (!play.startSent || listened <= 0 || blob == null) {
+                    if (play.startSent && blob == null) Log.w("AmpSession", "Qobuz play not reported: no blob came with its stream")
+                    null
+                } else {
+                    Report.End(blob, play.contextId, java.time.Instant.ofEpochMilli(play.startedAtMs).toString(), listened)
+                }
+            }
+            else -> null
+        }
+    }
+}

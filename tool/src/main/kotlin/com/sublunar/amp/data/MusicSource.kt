@@ -30,6 +30,9 @@ enum class SourceKind {
 
     /** The phone's own music folder — the same files the Light Music app plays. */
     LOCAL,
+
+    /** A Qobuz account: its favorites and playlists, streamed. */
+    QOBUZ,
 }
 
 /**

@@ -221,6 +221,19 @@ interface MusicServer {
      */
     val oneSessionPerPlayer: Boolean get() = false
 
+    /**
+     * Whether [streamUrl] hands out something to look up when the stream is
+     * opened, rather than an address: a server whose file addresses expire
+     * (Qobuz). The door asks [resolveStreamUrl] each time it fetches.
+     */
+    val resolvesStreams: Boolean get() = false
+
+    /**
+     * The address to fetch for what [streamUrl] handed out, now. [fresh]: the
+     * last one was turned away, so not one kept from before.
+     */
+    suspend fun resolveStreamUrl(url: String, fresh: Boolean): String = url
+
     fun coverArtUrl(coverArtId: String?): String?
 
     /**
