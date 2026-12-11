@@ -15,6 +15,9 @@ internal fun albumPlace(albumId: String, downloaded: Boolean = false) = placeUnd
 
 internal fun artistPlace(name: String, downloaded: Boolean = false) = placeUnder("artist", downloaded) + name
 
+/** A catalogue's page, by its key ("artist:<id>", "label:<id>"). */
+internal fun cataloguePlace(key: String) = "catalogue-$key"
+
 private fun placeUnder(kind: String, downloaded: Boolean) = if (downloaded) "downloaded-$kind:" else "$kind:"
 
 /**

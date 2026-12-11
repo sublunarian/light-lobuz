@@ -2,7 +2,10 @@ package com.sublunar.amp.ui.screens
 
 import com.sublunar.amp.data.ArtistCredit
 import com.sublunar.amp.App
+import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.LastSection
+import com.sublunar.amp.log.Log
+import com.sublunar.amp.log.logName
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.ui.components.ScrollAnchors
 import com.sublunar.amp.ui.components.SelectionState
@@ -16,6 +19,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import java.util.WeakHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -408,6 +413,30 @@ fun SimpleLightScreen<*>.openArtist(
     downloaded: Boolean = false,
 ) {
     if (name.isBlank()) return
+    // A catalogue's artist is their page there: everything they've released, not
+    // the few of theirs in the library. Found by name, as songs and albums name them.
+    val catalogue = App.serverClient.value as? CatalogueServer
+    if (catalogue != null) {
+        App.scope.launch(Dispatchers.Main.immediate) {
+            val id = try {
+                catalogue.catalogueArtistId(name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "catalogue artist id failed: ${e.logName()}")
+                null
+            }
+            // Not found, or Qobuz unreachable: the library's page, which has what is here.
+            if (id == null) {
+                openPlace(artistPlace(name, downloaded), parent, downloaded) { go { ArtistDetailScreen(it, name, credit, downloaded) } }
+            } else {
+                openPlace(cataloguePlace("artist:$id"), parent, downloaded) {
+                    go { CatalogueProfileScreen(it, "artist:$id", name) { catalogueArtist(id) } }
+                }
+            }
+        }
+        return
+    }
     openPlace(artistPlace(name, downloaded), parent, downloaded) {
         go { ArtistDetailScreen(it, name, credit, downloaded) }
     }

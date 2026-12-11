@@ -89,6 +89,9 @@ interface CatalogueServer {
 
     suspend fun catalogueLabel(id: String): CatalogueProfile
 
+    /** The catalogue's id for an artist a song or album names; null when it has none by that name. */
+    suspend fun catalogueArtistId(name: String): String?
+
     /** The account's library, as the catalogue's own apps show it. */
     suspend fun catalogueLibrary(): CatalogueLibrary
 }

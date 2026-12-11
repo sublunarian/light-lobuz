@@ -49,7 +49,9 @@ class CatalogueProfileScreen(
     private val key: String,
     private val name: String,
     private val load: suspend CatalogueServer.() -> CatalogueProfile,
-) : AmpScreen<Unit>(sealed) {
+) : AmpScreen<Unit>(sealed), LinkedPage {
+
+    override val place: String get() = cataloguePlace(key)
 
     // On the screen, which outlives its composition under the pages it opens.
     private val page = mutableStateOf<CatalogueProfile?>(null)

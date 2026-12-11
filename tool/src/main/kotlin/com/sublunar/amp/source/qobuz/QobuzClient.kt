@@ -273,6 +273,24 @@ class QobuzClient(
         return page.toPage(whole).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
     }
 
+    /**
+     * The artist's id by name: from the favorites first, where the library's
+     * artists come from, then the catalogue's artists, only one named exactly so.
+     */
+    override suspend fun catalogueArtistId(name: String): String? {
+        artistIds[name]?.let { return it }
+        val favorites = favorites()
+        val known = favorites.artists + favorites.albums.mapNotNull { it.artist } +
+            favorites.tracks.flatMap { listOfNotNull(it.performer, it.album?.artist) }
+        val id = known.firstOrNull { it.id != 0L && it.name.equals(name, ignoreCase = true) }?.id
+            ?: serverJson.decodeFromString<QobuzSearch>(
+                api.get("catalog/search", listOf("query" to name, "type" to "artists", "offset" to "0", "limit" to "$SEARCH_PAGE")),
+            ).artists?.items.orEmpty().firstOrNull { it.id != 0L && it.name.equals(name, ignoreCase = true) }?.id
+        return id?.toString()?.also { artistIds[name] = it }
+    }
+
+    private val artistIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     override suspend fun catalogueLabel(id: String): CatalogueProfile {
         val page = serverJson.decodeFromString<QobuzLabelPage>(api.get("label/page", listOf("label_id" to id)))
         val all = runCatching {
