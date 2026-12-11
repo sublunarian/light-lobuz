@@ -42,7 +42,7 @@ internal data class QobuzLabel(
 )
 
 @Serializable
-internal data class QobuzGenre(val name: String? = null)
+internal data class QobuzGenre(val id: Long = 0, val name: String? = null)
 
 @Serializable
 internal data class QobuzAlbum(
@@ -107,6 +107,10 @@ internal data class QobuzPlaylist(
     @SerialName("is_public") val isPublic: Boolean = false,
     @SerialName("is_collaborative") val isCollaborative: Boolean = false,
 )
+
+/** What dynamic/suggest answers: songs to follow the ones it was given. */
+@Serializable
+internal data class QobuzSuggestions(val tracks: QobuzPage<QobuzTrack>? = null)
 
 @Serializable
 internal data class QobuzFavorites(

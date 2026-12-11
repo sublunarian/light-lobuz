@@ -32,11 +32,11 @@ object QobuzProvider : SourceProvider {
         else -> null
     }
 
-    /** Favorites, not ratings; no radio, downloads or casting in this first version. */
+    /** Favorites, not ratings; Qobuz's own radio; no downloads or casting. */
     override fun capabilities(features: ServerFeatures?) = SourceCapabilities(
         likes = true,
         ratings = false,
-        radio = false,
+        radio = true,
         downloads = false,
         originalDownload = false,
         serverScan = false,

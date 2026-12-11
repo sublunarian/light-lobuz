@@ -97,6 +97,12 @@ interface CatalogueServer {
 
     /** All of the library in one list, newest first: what was added and followed, and the playlists. */
     suspend fun catalogueRecent(): List<CatalogueHit>
+
+    /**
+     * Up to [limit] songs to follow [seeds], the last few heard, as the
+     * catalogue's own apps go on when a queue runs out; none of [exclude].
+     */
+    suspend fun catalogueRadio(seeds: List<String>, exclude: Collection<String>, limit: Int): List<Track>
 }
 
 /**

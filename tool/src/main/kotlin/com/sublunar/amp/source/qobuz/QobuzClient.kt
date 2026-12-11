@@ -12,6 +12,7 @@ import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.LikeTarget
 import com.sublunar.amp.data.MusicFolder
 import com.sublunar.amp.data.MusicServer
+import com.sublunar.amp.data.RADIO_LENGTH
 import com.sublunar.amp.data.Playlist
 import com.sublunar.amp.data.Starred
 import com.sublunar.amp.data.StreamFormat
@@ -20,13 +21,17 @@ import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.isReorderOf
 import com.sublunar.amp.data.placementMoves
 import com.sublunar.amp.log.Log
+import com.sublunar.amp.log.logName
 import com.sublunar.amp.source.ServerHttp
 import com.sublunar.amp.source.serverJson
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -467,6 +472,52 @@ class QobuzClient(
         (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
     }
 
+    // --- Radio ---------------------------------------------------------------------
+
+    /** Qobuz's radio for one song — see [catalogueRadio]. */
+    override suspend fun getSimilarSongs(songId: String): List<Track> =
+        catalogueRadio(listOf(songId), exclude = listOf(songId), limit = RADIO_LENGTH)
+
+    /**
+     * What Qobuz's apps play once a queue runs out (dynamic/suggest). Each seed
+     * goes with its artist, label and genre, read from the track, as the web
+     * player sends them; the songs already heard are named so none comes back.
+     */
+    override suspend fun catalogueRadio(seeds: List<String>, exclude: Collection<String>, limit: Int): List<Track> {
+        val tracks = coroutineScope { seeds.map { async { trackOf(it) } }.awaitAll() }.filterNotNull()
+        if (tracks.isEmpty()) return emptyList()
+        val body = buildJsonObject {
+            put("limit", limit)
+            putJsonArray("listened_tracks_ids") { exclude.toList().takeLast(RADIO_EXCLUDED).forEach { id -> id.toLongOrNull()?.let { add(it) } } }
+            putJsonArray("track_to_analysed") {
+                tracks.forEach { track ->
+                    addJsonObject {
+                        put("track_id", track.id)
+                        put("artist_id", track.performer?.id ?: track.album?.artist?.id ?: 0L)
+                        put("label_id", track.album?.label?.id ?: 0L)
+                        put("genre_id", track.album?.genre?.id ?: 0L)
+                    }
+                }
+            }
+        }
+        val answer = serverJson.decodeFromString<QobuzSuggestions>(api.postJson("dynamic/suggest", body.toString()))
+        val excluded = exclude.toHashSet()
+        return answer.tracks?.items.orEmpty()
+            .filter { it.playable && it.id.toString() !in excluded }
+            .distinctBy { it.id }
+            .map { it.toTrack() }
+    }
+
+    /** One track's record, or null when Qobuz has none to give. */
+    private suspend fun trackOf(id: String): QobuzTrack? = try {
+        serverJson.decodeFromString<QobuzTrack>(api.get("track/get", listOf("track_id" to id))).takeIf { it.id != 0L }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("AmpSync", "Qobuz track not read for radio: ${e.logName()}")
+        null
+    }
+
     // --- Reporting plays ---------------------------------------------------------
 
     override suspend fun reportTimeline(
@@ -537,6 +588,8 @@ class QobuzClient(
         private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
         private const val PLAYLIST_ADD_MAX = 200
+        /** The most songs a radio request names as heard: the latest of them. */
+        private const val RADIO_EXCLUDED = 200
         private const val FAVORITES_FRESH_MS = 60_000L
         private const val SOFTWARE_VERSION = "AmpQobuz"
         private const val REPORT_START = "track/reportStreamingStart"
