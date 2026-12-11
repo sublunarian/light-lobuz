@@ -39,11 +39,11 @@ class StoredSourcesDecodeTest {
         // the same number, written the way this build would write it.
         val stored = StoredSources.decode(
             json,
-            """[ {"kind": "QOBUZ", "id": "q", "bytes": 21474836480, "gain": 1.50e3} , $LOCAL ]""",
+            """[ {"kind": "TIDAL", "id": "q", "bytes": 21474836480, "gain": 1.50e3} , $LOCAL ]""",
         )!!
         assertEquals(listOf(MusicSource("local", SourceKind.LOCAL, "Local Music")), stored.readable)
         assertEquals(
-            """[{"kind":"QOBUZ","id":"q","bytes":21474836480,"gain":1500.0},$LOCAL]""",
+            """[{"kind":"TIDAL","id":"q","bytes":21474836480,"gain":1500.0},$LOCAL]""",
             stored.encode(json, stored.readable),
         )
     }

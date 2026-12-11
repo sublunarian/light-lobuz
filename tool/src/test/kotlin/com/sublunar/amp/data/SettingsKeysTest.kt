@@ -87,6 +87,7 @@ class SettingsKeysTest {
         settings.rowMark.set(RowMark.LIKED)
         settings.artwork.set(ArtworkMode.NONE)
         settings.homeLayout.set(HomeLayout.DEFAULT.toggled(HomeCategory.GENRES).moved(HomeCategory.GENRES, 0))
+        settings.radioAfterQueue.set(false)
         assertEquals(
             mapOf(
                 "pref.latinLyrics" to true,
@@ -98,7 +99,8 @@ class SettingsKeysTest {
                 "pref.rowMark" to "LIKED",
                 "pref.artworkMode" to "NONE",
                 "pref.homeCategories" to
-                    "GENRES,PLAYLISTS,ARTISTS,ALBUMS,SONGS,FAVORITES,DOWNLOADED",
+                    "GENRES,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,NEW_RELEASES,DOWNLOADED",
+                "pref.radioAfterQueue" to false,
             ),
             store.all(),
         )

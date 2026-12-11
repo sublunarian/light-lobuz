@@ -14,7 +14,7 @@ class PersistedNamesTest {
 
     @Test
     fun `kinds of source are stored by name`() {
-        assertEquals(listOf("SUBSONIC", "PLEX", "JELLYFIN", "LOCAL"), SourceKind.entries.map { it.name })
+        assertEquals(listOf("SUBSONIC", "PLEX", "JELLYFIN", "LOCAL", "QOBUZ"), SourceKind.entries.map { it.name })
     }
 
     @Test

@@ -8,38 +8,23 @@ import kotlin.test.assertIs
 
 /**
  * The ways to add a source, as Add Source and the first-run screen both show
- * them — pinned to the rows and wording, least effort first.
+ * them. AmpQobuz offers Qobuz alone: the other kinds stay known, so code
+ * shared with Amp keeps working, but none of them can be added.
  */
 class AddEntriesTest {
 
-    private val labels = listOf("Local Music", "Bandcamp", "Jellyfin Server", "Plex Server", "Subsonic Server")
-
     @Test
-    fun `with no sources, every way to add one, in order`() {
+    fun `with no sources, Qobuz alone, opening its sign-in`() {
         val entries = Providers.addEntries(emptyList())
-        assertEquals(labels, entries.map { it.label })
-    }
-
-    @Test
-    fun `the phone's own music is offered only while there is none`() {
-        val local = MusicSource("local", SourceKind.LOCAL, "Local Music")
-        val server = MusicSource("s", SourceKind.SUBSONIC, "Navidrome", baseUrl = "https://music.example")
-        assertEquals(labels.drop(1), Providers.addEntries(listOf(server, local)).map { it.label })
-        assertEquals(labels, Providers.addEntries(listOf(server)).map { it.label })
-    }
-
-    @Test
-    fun `the phone's own music comes first, and every kind opens a page to add it`() {
-        val entries = Providers.addEntries(emptyList())
-        assertEquals("Local Music", entries.first().label)
+        assertEquals(listOf("Qobuz"), entries.map { it.label })
         entries.forEach { assertIs<AddAction.OpenScreen>(it.action) }
     }
 
     @Test
-    fun `only Subsonic says what it covers`() {
-        assertEquals(
-            listOf(null, null, null, null, "Navidrome, gonic and others"),
-            Providers.addEntries(emptyList()).map { it.detail },
-        )
+    fun `one Qobuz account at a time, and nothing else to add`() {
+        val qobuz = MusicSource("q", SourceKind.QOBUZ, "Qobuz", token = "t", userId = "1")
+        val server = MusicSource("s", SourceKind.SUBSONIC, "Navidrome", baseUrl = "https://music.example")
+        assertEquals(emptyList(), Providers.addEntries(listOf(qobuz)).map { it.label })
+        assertEquals(listOf("Qobuz"), Providers.addEntries(listOf(server)).map { it.label })
     }
 }

@@ -75,7 +75,7 @@ class SourceBoundaryTest {
     @Test
     fun `every fenced folder is listed in its registry`() {
         val files = mainTree()
-        val unlisted = fences(files).filterNot { fence ->
+        val unlisted = fences(files).filterNot { it.name in UNREGISTERED }.filterNot { fence ->
             val registry = files.single { it.path == fence.registry }.text
             Regex("^" + fence.entryImport.pattern + "\\s*\$", RegexOption.MULTILINE).containsMatchIn(registry)
         }
@@ -269,6 +269,15 @@ class SourceBoundaryTest {
         val EXTRA_FENCES: List<Fence> = listOf(
             Fence("dlna", "playback/output/dlna/", "$ROOT_PACKAGE.playback.output.dlna", OUTPUTS, "Family", isKind = false),
             Fence("airplay", "playback/output/airplay/", "$ROOT_PACKAGE.playback.output.airplay", OUTPUTS, "Family", isKind = false),
+        )
+
+        /**
+         * Fenced folders left out of their registry on purpose, with why: still
+         * fenced, so nothing else reaches in, but nothing plays to them.
+         */
+        val UNREGISTERED: Map<String, String> = mapOf(
+            "dlna" to "AmpQobuz has no casting yet: the speakers' code stays for when it comes back",
+            "airplay" to "AmpQobuz has no casting yet: the speakers' code stays for when it comes back",
         )
 
         /** Folders that may not name a package at all, each with why. */

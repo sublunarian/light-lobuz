@@ -88,6 +88,13 @@ class CapabilitySnapshotTest {
             LOCAL, neither: Y...Y.Y.Y - | -
             LOCAL, MP3 only: Y.....Y.Y - | -
             LOCAL, no conversions: Y.....Y.Y - | -
+            QOBUZ, never asked: Y.Y...... raw mp3 | mp3
+            QOBUZ, nothing missing: Y.Y...... raw mp3 | mp3
+            QOBUZ, no probes: Y.Y...... raw mp3 | mp3
+            QOBUZ, no copies: Y.Y.Y.... raw mp3 | mp3
+            QOBUZ, neither: Y.Y.Y.... raw mp3 | mp3
+            QOBUZ, MP3 only: Y.Y...... raw mp3 | mp3
+            QOBUZ, no conversions: Y.Y...... raw | -
             """.trimIndent(),
             snapshot.joinToString("\n"),
         )
@@ -109,6 +116,8 @@ class CapabilitySnapshotTest {
             SourceKind.JELLYFIN to "opus mp3 opus raw raw opus",
             // Nothing is converted here, so nothing chosen reads as the original.
             SourceKind.LOCAL to "raw mp3 opus flac raw opus",
+            // Qobuz downloads nothing; pinned as the screens would read it.
+            SourceKind.QOBUZ to "mp3 mp3 raw raw raw raw",
         )
         for (kind in SourceKind.entries) {
             val source = source(kind)

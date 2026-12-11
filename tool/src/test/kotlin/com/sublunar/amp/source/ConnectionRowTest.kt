@@ -26,6 +26,7 @@ class ConnectionRowTest {
                 SourceKind.PLEX to "-, states",
                 SourceKind.JELLYFIN to "Sign in again, opens",
                 SourceKind.LOCAL to "none",
+                SourceKind.QOBUZ to "Sign in again, opens",
             ),
             SourceKind.entries.associateWith { rowOf(it) },
         )

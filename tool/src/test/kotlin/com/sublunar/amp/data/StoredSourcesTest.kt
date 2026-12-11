@@ -150,9 +150,9 @@ class StoredSourcesTest {
 
     @Test
     fun `the source chosen being unreadable shows the first readable one, and the choice stays`() = runBlocking {
-        val phone = Phone(SOURCES to list(SUBSONIC_FULL, UNKNOWN_KIND), ACTIVE_SOURCE to "src-q1")
+        val phone = Phone(SOURCES to list(SUBSONIC_FULL, UNKNOWN_KIND), ACTIVE_SOURCE to "src-t1")
         assertEquals(subsonicFull, phone.settings.activeSource.first())
-        assertEquals("src-q1", phone.store.raw("pref.activeSource"))
+        assertEquals("src-t1", phone.store.raw("pref.activeSource"))
     }
 
     @Test
@@ -290,7 +290,7 @@ class StoredSourcesTest {
 
         // Records this build can't read: a kind a newer build added, a field
         // that can't be missing, and a null where a string has to be.
-        const val UNKNOWN_KIND = """{"id":"src-q1","kind":"QOBUZ","name":"Qobuz","token":"q"}"""
+        const val UNKNOWN_KIND = """{"id":"src-t1","kind":"TIDAL","name":"Tidal","token":"t"}"""
         const val MISSING_NAME = """{"id":"src-n1","kind":"PLEX"}"""
         const val NULL_FOR_STR = """{"id":"src-z1","kind":"SUBSONIC","name":"Z","baseUrl":null}"""
 
