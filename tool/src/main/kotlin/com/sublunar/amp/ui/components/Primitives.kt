@@ -45,6 +45,9 @@ object AppIcons {
     /** Genres: the theatre masks. */
     val Genres = TheaterComedySymbol
 
+    /** Artists and labels followed, on a catalogue's library home. */
+    val Following = HowToRegSymbol
+
     /** The player's way to a speaker: Material Symbols' media output. */
     val Output = MediaOutputSymbol
 

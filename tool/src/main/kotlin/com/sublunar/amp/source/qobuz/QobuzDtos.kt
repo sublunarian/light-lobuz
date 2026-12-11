@@ -31,6 +31,14 @@ internal data class QobuzArtist(
     val id: Long = 0,
     val name: String? = null,
     val image: QobuzImage? = null,
+    @SerialName("favorited_at") val favoritedAt: Long? = null,
+)
+
+@Serializable
+internal data class QobuzLabel(
+    val id: Long = 0,
+    val name: String? = null,
+    @SerialName("favorited_at") val favoritedAt: Long? = null,
 )
 
 @Serializable
@@ -52,6 +60,8 @@ internal data class QobuzAlbum(
     @SerialName("release_type") val releaseType: String? = null,
     @SerialName("product_type") val productType: String? = null,
     val tracks: QobuzPage<QobuzTrack>? = null,
+    val label: QobuzLabel? = null,
+    @SerialName("favorited_at") val favoritedAt: Long? = null,
 )
 
 @Serializable
@@ -68,6 +78,7 @@ internal data class QobuzTrack(
     val streamable: Boolean = true,
     /** Whether a 30-second preview plays when the whole track won't. */
     val sampleable: Boolean = false,
+    @SerialName("favorited_at") val favoritedAt: Long? = null,
 ) {
     /** Neither the track nor its preview plays — rights, region: Qobuz's own apps leave it out. */
     val playable: Boolean get() = streamable || sampleable
@@ -95,6 +106,7 @@ internal data class QobuzFavorites(
     val albums: QobuzPage<QobuzAlbum>? = null,
     val tracks: QobuzPage<QobuzTrack>? = null,
     val artists: QobuzPage<QobuzArtist>? = null,
+    val labels: QobuzPage<QobuzLabel>? = null,
 )
 
 @Serializable

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.titleKey
 import com.sublunar.amp.data.SyncState
@@ -709,7 +710,7 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage) {
  * Under Downloaded, the same list without Downloaded itself.
  */
 @Composable
-private fun homeLines(page: IndexPage): List<IndexEntry> {
+private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
     val layout by App.settings.homeLayout.state.collectAsState()
     val holdings by App.library.holdings.collectAsState()
     val downloadedPlaylists by App.playlists.downloadedPlaylistIds.collectAsState()
@@ -717,6 +718,8 @@ private fun homeLines(page: IndexPage): List<IndexEntry> {
     val downloadGlyph = AppIcons.Downloaded
     val likedGlyph = AppIcons.Favorite
     val liked = likedTabs(holdings, downloaded)
+    // A catalogue's lists are its own, read from it: Qobuz's Tracks, Releases, Artists, Favorites, Following.
+    val catalogue = App.serverClient.collectAsState().value is CatalogueServer
     return layout.listed.mapNotNull { category ->
         // Under Downloaded, each only with something downloaded to show. What
         // the source can do isn't asked: it changes over a frame apart from the
@@ -725,19 +728,22 @@ private fun homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.PLAYLISTS -> !downloaded || downloadedPlaylists.isNotEmpty()
             HomeCategory.ARTISTS, HomeCategory.ALBUMS, HomeCategory.SONGS -> !downloaded || holdings.downloads
             HomeCategory.GENRES -> (if (downloaded) holdings.downloadedGenres else holdings.genres).isNotEmpty()
-            HomeCategory.FAVORITES -> liked.isNotEmpty()
+            HomeCategory.FAVORITES -> if (catalogue) !downloaded else liked.isNotEmpty()
+            HomeCategory.FOLLOWING -> catalogue && !downloaded
             HomeCategory.DOWNLOADED -> !downloaded && holdings.downloads
         }
         if (!available) return@mapNotNull null
         // Only one kind liked: still Favorites here, but straight to that list rather
         // than a page with one row. The list's own header names it.
-        if (category == HomeCategory.FAVORITES && liked.size == 1) {
+        if (!catalogue && category == HomeCategory.FAVORITES && liked.size == 1) {
             val tab = liked.single()
             return@mapNotNull IndexEntry(category.title, likedGlyph) {
                 openNarrowed(tab, page, App.Narrowing(liked = true, downloaded = downloaded))
             }
         }
-        val open: () -> Unit = when (category) {
+        val open: () -> Unit = if (catalogue && category in CATALOGUE_LISTS) {
+            { go { CatalogueLibraryScreen(it, category) } }
+        } else when (category) {
             HomeCategory.PLAYLISTS -> ({ openNarrowed(LibraryTab.PLAYLISTS, page, App.Narrowing(downloaded = downloaded)) })
             HomeCategory.ARTISTS -> ({ openNarrowed(LibraryTab.ARTISTS, page, App.Narrowing(downloaded = downloaded)) })
             HomeCategory.ALBUMS -> ({ openNarrowed(LibraryTab.ALBUMS, page, App.Narrowing(downloaded = downloaded)) })
@@ -745,6 +751,7 @@ private fun homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.GENRES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.GENRES, downloaded)) })
             HomeCategory.FAVORITES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.FAVORITES, downloaded)) })
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
+            HomeCategory.FOLLOWING -> ({})
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
         IndexEntry(
@@ -797,6 +804,15 @@ private fun hasChoice(sources: List<MusicSource>): Boolean =
 
 private val LIKED_ORDER = listOf(LibraryTab.ARTISTS, LibraryTab.ALBUMS, LibraryTab.SONGS)
 
+/** The home's categories a catalogue lists itself, in [CatalogueLibraryScreen]. */
+private val CATALOGUE_LISTS = setOf(
+    HomeCategory.SONGS,
+    HomeCategory.ALBUMS,
+    HomeCategory.ARTISTS,
+    HomeCategory.FAVORITES,
+    HomeCategory.FOLLOWING,
+)
+
 /**
  * Opens [tab] from the index's [from], narrowed to [narrowing] and nothing
  * else, once its list is: the list is sorted off the main thread, and opening
@@ -844,6 +860,7 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.SONGS -> iconFor(LibraryTab.SONGS)
     HomeCategory.GENRES -> AppIcons.Genres
     HomeCategory.FAVORITES -> AppIcons.Favorite
+    HomeCategory.FOLLOWING -> AppIcons.Following
     HomeCategory.DOWNLOADED -> download
 }
 
@@ -861,7 +878,7 @@ private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
     HomeCategory.ARTISTS -> LibraryTab.ARTISTS
     HomeCategory.ALBUMS -> LibraryTab.ALBUMS
     HomeCategory.SONGS -> LibraryTab.SONGS
-    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.DOWNLOADED -> null
+    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.DOWNLOADED -> null
 }
 
 /**

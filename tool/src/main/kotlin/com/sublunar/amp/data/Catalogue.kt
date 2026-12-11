@@ -4,6 +4,9 @@ import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.source.serverJson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -20,6 +23,8 @@ enum class CatalogueFilter(val label: String) {
 
 /** An artist as a catalogue knows them: by id, where the library's artists are names. */
 data class CatalogueArtist(val id: String, val name: String, val imageId: String?)
+
+data class CatalogueLabel(val id: String, val name: String)
 
 /** One row of catalogue results. [key] is unique within one result list. */
 sealed interface CatalogueHit {
@@ -40,19 +45,35 @@ sealed interface CatalogueHit {
     data class OfPlaylist(val playlist: Playlist, val owner: String) : CatalogueHit {
         override val key: String get() = "pl-${playlist.id}"
     }
+
+    data class OfLabel(val label: CatalogueLabel) : CatalogueHit {
+        override val key: String get() = "lb-${label.id}"
+    }
 }
 
 /** A page of results, and where the next starts; null when this was the last. */
 class CataloguePage(val hits: List<CatalogueHit>, val next: Int?)
 
-/** An artist's page: their most played tracks, then their releases in the catalogue's sections. */
-class CatalogueArtistPage(
-    val artist: CatalogueArtist,
-    val topTracks: List<Track>,
-    val sections: List<CatalogueSection>,
-)
+/**
+ * An artist's or a label's page: their most played tracks, then their releases
+ * in the catalogue's own sections.
+ */
+class CatalogueProfile(val name: String, val topTracks: List<Track>, val sections: List<CatalogueSection>)
 
 class CatalogueSection(val title: String, val albums: List<Album>)
+
+/**
+ * The account's library as the catalogue's own apps list it, each list newest
+ * first: tracks and releases added, artists (followed, and those of what was
+ * added), favorites (tracks and releases together) and what is followed.
+ */
+class CatalogueLibrary(
+    val tracks: List<Track>,
+    val releases: List<Album>,
+    val artists: List<CatalogueArtist>,
+    val favorites: List<CatalogueHit>,
+    val following: List<CatalogueHit>,
+)
 
 /**
  * A server with a catalogue beyond the account's library: what search finds,
@@ -64,7 +85,12 @@ interface CatalogueServer {
     /** An album's record when it isn't in the library: the album page's card. */
     suspend fun catalogueAlbum(id: String): Album?
 
-    suspend fun catalogueArtist(id: String): CatalogueArtistPage
+    suspend fun catalogueArtist(id: String): CatalogueProfile
+
+    suspend fun catalogueLabel(id: String): CatalogueProfile
+
+    /** The account's library, as the catalogue's own apps show it. */
+    suspend fun catalogueLibrary(): CatalogueLibrary
 }
 
 /**
@@ -74,6 +100,13 @@ interface CatalogueServer {
  * after a restart (the saved queue is ids, restored against the library).
  */
 object Catalogue {
+
+    private val changes = MutableStateFlow(0)
+
+    /** Counts the account's favorites changing, for the pages that list them to read them again. */
+    val libraryChanges: StateFlow<Int> = changes
+
+    fun libraryChanged() = changes.update { it + 1 }
 
     private val albums = object : LinkedHashMap<String, Album>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Album>?) = size > ALBUMS_KEPT

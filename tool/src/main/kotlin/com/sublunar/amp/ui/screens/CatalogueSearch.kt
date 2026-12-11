@@ -23,6 +23,8 @@ import com.sublunar.amp.App
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueServer
+import com.sublunar.amp.data.FavoriteRule
+import com.sublunar.amp.data.Track
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.ui.LightType
@@ -177,50 +179,11 @@ internal fun SimpleLightScreen<*>.CatalogueResultsView(query: String, typing: Bo
                         contentPadding = listPadding(end = px(LIST_EDGE_PX)),
                     ) {
                         items(hits, key = { it.key }) { hit ->
-                            val rowModifier = Modifier.padding(end = lane)
                             // In the mixed top results, each row says what it is.
-                            val kind = state.filter == CatalogueFilter.TOP
-                            when (hit) {
-                                is CatalogueHit.OfArtist -> ArtistRow(
-                                    name = hit.artist.name,
-                                    imageId = hit.artist.imageId,
-                                    modifier = rowModifier,
-                                    onClick = { go { CatalogueArtistScreen(it, hit.artist.id, hit.artist.name) } },
-                                )
-                                is CatalogueHit.OfRelease -> TrackRow(
-                                    title = hit.album.title,
-                                    subtitle = listOfNotNull(
-                                        "Release".takeIf { kind },
-                                        hit.album.artist.ifBlank { null },
-                                        hit.album.year?.toString().takeIf { !kind },
-                                    ).joinToString(" · "),
-                                    coverArtId = hit.album.coverArtId,
-                                    fallback = AppIcons.Album,
-                                    liked = favoriteRule.of(hit.album),
-                                    modifier = rowModifier,
-                                    onClick = { openAlbum(hit.album.id, Parent.artist(hit.album.artist)) },
-                                )
-                                is CatalogueHit.OfTrack -> TrackRow(
-                                    title = hit.track.title,
-                                    subtitle = listOfNotNull("Track".takeIf { kind }, hit.track.artist).joinToString(" · "),
-                                    coverArtId = hit.track.coverArtId,
-                                    liked = favoriteRule.of(hit.track),
-                                    modifier = rowModifier,
-                                    onClick = {
-                                        // A song found is a search finished, as in the library's search.
-                                        LibraryNav.closeSearch()
-                                        playFromRow(listOf(hit.track), 0)
-                                    },
-                                    onLongClick = { go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },
-                                )
-                                is CatalogueHit.OfPlaylist -> TrackRow(
-                                    title = hit.playlist.name,
-                                    subtitle = listOfNotNull("Playlist".takeIf { kind }, hit.owner.ifBlank { null }).joinToString(" · "),
-                                    coverArtId = hit.playlist.coverArtId,
-                                    fallback = AppIcons.QueueMusic,
-                                    modifier = rowModifier,
-                                    onClick = { go { PlaylistDetailScreen(it, hit.playlist.id, hit.playlist.name) } },
-                                )
+                            CatalogueHitRow(hit, kind = state.filter == CatalogueFilter.TOP, favoriteRule, Modifier.padding(end = lane)) {
+                                // A song found is a search finished, as in the library's search.
+                                LibraryNav.closeSearch()
+                                playFromRow(listOf(it), 0)
                             }
                         }
                     }
@@ -228,6 +191,67 @@ internal fun SimpleLightScreen<*>.CatalogueResultsView(query: String, typing: Bo
                 }
             }
         }
+    }
+}
+
+/**
+ * One catalogue row, opening what it is: an artist's or a label's page, an
+ * album, a playlist; a track plays through [onTrack]. With [kind], the second
+ * line says what it is, for lists that mix them.
+ */
+@Composable
+internal fun SimpleLightScreen<*>.CatalogueHitRow(
+    hit: CatalogueHit,
+    kind: Boolean,
+    favoriteRule: FavoriteRule,
+    modifier: Modifier = Modifier,
+    onTrack: (Track) -> Unit,
+) {
+    when (hit) {
+        is CatalogueHit.OfArtist -> ArtistRow(
+            name = hit.artist.name,
+            imageId = hit.artist.imageId,
+            modifier = modifier,
+            onClick = { openCatalogueArtist(hit.artist.id, hit.artist.name) },
+        )
+        is CatalogueHit.OfLabel -> TrackRow(
+            title = hit.label.name,
+            subtitle = "Label",
+            coverArtId = null,
+            fallback = AppIcons.Album,
+            modifier = modifier,
+            onClick = { openCatalogueLabel(hit.label.id, hit.label.name) },
+        )
+        is CatalogueHit.OfRelease -> TrackRow(
+            title = hit.album.title,
+            subtitle = listOfNotNull(
+                "Release".takeIf { kind },
+                hit.album.artist.ifBlank { null },
+                hit.album.year?.toString().takeIf { !kind },
+            ).joinToString(" · "),
+            coverArtId = hit.album.coverArtId,
+            fallback = AppIcons.Album,
+            liked = favoriteRule.of(hit.album),
+            modifier = modifier,
+            onClick = { openAlbum(hit.album.id, Parent.artist(hit.album.artist)) },
+        )
+        is CatalogueHit.OfTrack -> TrackRow(
+            title = hit.track.title,
+            subtitle = listOfNotNull("Track".takeIf { kind }, hit.track.artist).joinToString(" · "),
+            coverArtId = hit.track.coverArtId,
+            liked = favoriteRule.of(hit.track),
+            modifier = modifier,
+            onClick = { onTrack(hit.track) },
+            onLongClick = { go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },
+        )
+        is CatalogueHit.OfPlaylist -> TrackRow(
+            title = hit.playlist.name,
+            subtitle = listOfNotNull("Playlist".takeIf { kind }, hit.owner.ifBlank { null }).joinToString(" · "),
+            coverArtId = hit.playlist.coverArtId,
+            fallback = AppIcons.QueueMusic,
+            modifier = modifier,
+            onClick = { go { PlaylistDetailScreen(it, hit.playlist.id, hit.playlist.name) } },
+        )
     }
 }
 

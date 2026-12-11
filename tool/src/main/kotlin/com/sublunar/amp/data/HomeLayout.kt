@@ -3,10 +3,13 @@ package com.sublunar.amp.data
 /** What the simplified layout's library home can list. Stored by name: never rename one. */
 enum class HomeCategory(val title: String, val onByDefault: Boolean) {
     PLAYLISTS("Playlists", true),
+    SONGS("Tracks", true),
+    ALBUMS("Releases", true),
     ARTISTS("Artists", true),
-    ALBUMS("Albums", true),
-    SONGS("Songs", true),
     FAVORITES("Favorites", true),
+
+    /** Artists and labels followed: a catalogue's alone (Qobuz). */
+    FOLLOWING("Following", true),
     DOWNLOADED("Downloaded", true),
     GENRES("Genres", false),
 }

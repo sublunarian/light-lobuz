@@ -3,10 +3,11 @@ package com.sublunar.amp.source.qobuz
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
 import com.sublunar.amp.data.Catalogue
-import com.sublunar.amp.data.CatalogueArtistPage
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueHit
+import com.sublunar.amp.data.CatalogueLibrary
 import com.sublunar.amp.data.CataloguePage
+import com.sublunar.amp.data.CatalogueProfile
 import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.LikeTarget
 import com.sublunar.amp.data.MusicFolder
@@ -107,6 +108,7 @@ class QobuzClient(
         }
         api.postForm(if (liked) "favorite/create" else "favorite/delete", form = listOf(field to id))
         favoritesLock.withLock { favoritesRead = null }
+        Catalogue.libraryChanged()
     }
 
     override suspend fun getPlaylists(): List<Playlist> {
@@ -141,7 +143,12 @@ class QobuzClient(
 
     // --- Favorites, read once for a sync's several questions --------------------
 
-    private class Favorites(val albums: List<QobuzAlbum>, val tracks: List<QobuzTrack>, val artists: List<QobuzArtist>)
+    private class Favorites(
+        val albums: List<QobuzAlbum>,
+        val tracks: List<QobuzTrack>,
+        val artists: List<QobuzArtist>,
+        val labels: List<QobuzLabel>,
+    )
 
     private val favoritesLock = Mutex()
     private var favoritesRead: Pair<Long, Favorites>? = null
@@ -152,6 +159,8 @@ class QobuzClient(
             albums = favoritePages("albums") { it.albums },
             tracks = favoritePages("tracks") { it.tracks },
             artists = favoritePages("artists") { it.artists },
+            // Followed labels are the library home's alone: a failure there costs nothing else.
+            labels = runCatching { favoritePages("labels") { it.labels } }.getOrDefault(emptyList()),
         )
         favoritesRead = System.currentTimeMillis() to read
         read
@@ -239,7 +248,7 @@ class QobuzClient(
         return album.toAlbum(liked = false).also { Catalogue.keep(listOf(it)) }
     }
 
-    override suspend fun catalogueArtist(id: String): CatalogueArtistPage {
+    override suspend fun catalogueArtist(id: String): CatalogueProfile {
         val page = serverJson.decodeFromString<QobuzArtistPage>(
             api.get("artist/page", listOf("artist_id" to id, "sort" to "relevant")),
         )
@@ -262,6 +271,52 @@ class QobuzClient(
             }.getOrDefault(emptyList())
         }
         return page.toPage(whole).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+    }
+
+    override suspend fun catalogueLabel(id: String): CatalogueProfile {
+        val page = serverJson.decodeFromString<QobuzLabelPage>(api.get("label/page", listOf("label_id" to id)))
+        val all = runCatching {
+            serverJson.decodeFromString<QobuzReleaseList>(
+                api.get("label/getAlbums", listOf("label_id" to id, "offset" to "0", "limit" to "$RELEASES_PAGE")),
+            ).items
+        }.getOrDefault(emptyList())
+        return page.toPage(all).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+    }
+
+    /**
+     * The library as Qobuz's apps list it, newest first: what was added, the
+     * artists followed and those of what was added, and what is followed.
+     */
+    override suspend fun catalogueLibrary(): CatalogueLibrary {
+        val favorites = favorites()
+        val tracks = favorites.tracks.filter { it.playable }.sortedByDescending { it.favoritedAt ?: 0 }
+        val releases = favorites.albums.filter { it.streamable }.sortedByDescending { it.favoritedAt ?: 0 }
+        val followed = favorites.artists.sortedByDescending { it.favoritedAt ?: 0 }
+        val labels = favorites.labels.sortedByDescending { it.favoritedAt ?: 0 }
+        val trackRows = tracks.map { CatalogueHit.OfTrack(it.toTrack(liked = true)) to (it.favoritedAt ?: 0) }
+        val releaseRows = releases.map { CatalogueHit.OfRelease(it.toAlbum(liked = true)) to (it.favoritedAt ?: 0) }
+        Catalogue.keep(releaseRows.map { it.first.album })
+        // An artist as recent as the latest thing of theirs added, or their following.
+        val artists = (
+            followed.map { it to (it.favoritedAt ?: 0) } +
+                releases.mapNotNull { album -> album.artist?.let { it to (album.favoritedAt ?: 0) } } +
+                tracks.mapNotNull { track -> (track.performer ?: track.album?.artist)?.let { it to (track.favoritedAt ?: 0) } }
+            )
+            .filter { it.first.id != 0L && !it.first.name.isNullOrBlank() }
+            .sortedByDescending { it.second }
+            .distinctBy { it.first.id }
+            .map { it.first.toCatalogueArtist() }
+        val following = (
+            followed.map { CatalogueHit.OfArtist(it.toCatalogueArtist()) to (it.favoritedAt ?: 0) } +
+                labels.map { CatalogueHit.OfLabel(it.toCatalogueLabel()) to (it.favoritedAt ?: 0) }
+            ).sortedByDescending { it.second }.map { it.first }
+        return CatalogueLibrary(
+            tracks = trackRows.map { it.first.track },
+            releases = releaseRows.map { it.first.album },
+            artists = artists,
+            favorites = (trackRows + releaseRows).sortedByDescending { it.second }.map { it.first },
+            following = following,
+        )
     }
 
     // --- Reporting plays ---------------------------------------------------------

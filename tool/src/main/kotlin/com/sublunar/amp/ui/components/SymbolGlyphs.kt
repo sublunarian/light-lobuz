@@ -21,6 +21,9 @@ val MediaOutputSymbol: ImageVector by lazy { symbol("MediaOutputSymbol", MEDIA_O
 /** Its 19 units drawn across the 22 Material's cast spans: 24 × 19/22 is 20.7 units, 1.6 off each side. */
 private const val MEDIA_OUTPUT_INSET = 1.6f
 
+/** Material Symbols' `how_to_reg` at weight 300: a person ticked, for Following, as Qobuz marks a followed artist; enlarged as the star is. */
+val HowToRegSymbol: ImageVector by lazy { symbol960("HowToRegSymbol", HOW_TO_REG_PATH, inset = STAR_INSET * 40) }
+
 /** Material Symbols' `theater_comedy` at weight 300: the two masks, for Genres. */
 val TheaterComedySymbol: ImageVector by lazy { symbol("TheaterComedySymbol", THEATER_COMEDY_PATH) }
 
@@ -53,6 +56,20 @@ private fun symbol(name: String, path: String, inset: Float = 0f): ImageVector =
         clearGroup()
     }.build()
 
+/** A path on the grid Google serves Symbols on now: 960 units (40 to the old 24's one), y from -960 to 0. */
+private fun symbol960(name: String, path: String, inset: Float = 0f): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 960f - 2 * inset,
+        viewportHeight = 960f - 2 * inset,
+    ).apply {
+        addGroup(translationX = -inset, translationY = 960f - inset)
+        addPath(pathData = PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.White))
+        clearGroup()
+    }.build()
+
 private const val LIBRARY_MUSIC_PATH =
     "M12.35,14.85q0.94,0 1.6-0.65t0.65-1.6V6.98h2.87V5.21H13.71v5.65q-0.29-0.26-0.63-0.39t-0.74-0.13" +
         "q-0.94,0-1.6,0.65T10.1,12.6t0.65,1.6t1.6,0.65ZM8.06,17.5q-0.76,0-1.28-0.52T6.25,15.69V4.31" +
@@ -72,6 +89,9 @@ private const val MEDIA_OUTPUT_PATH =
         "H11.92q-0.75,0-1.28-0.53t-0.53-1.28V15.73q0-2.37 1.66-4.03t4.03-1.66t4.03,1.66t1.66,4.03v3.96" +
         "q0,0.75-0.53,1.28T19.69,21.5H18.12V16.81h2.19V15.73q0-1.88-1.31-3.19t-3.19-1.31t-3.19,1.31t-1.31,3.19" +
         "v1.08H13.5V21.5Z"
+
+private const val HOW_TO_REG_PATH =
+    "M98.85-187.69v-88.93q0-31.84 16.04-55.65 16.03-23.81 42.57-37.27 51-26 107.69-42.07 56.7-16.08 133.7-16.08 30 0 55.8 2.42 25.81 2.42 48.2 7.27l-53.08 53.08q-11-2-23.81-2.39-12.81-.38-27.11-.38-71 0-124.43 15.84Q221-336 185-316q-13.62 7.31-19.88 17.08-6.27 9.77-6.27 22.3v28.93h242.3l60 60H98.85ZM617-157.85 492.85-282 535-324.15l82 82 202-202L861.15-402 617-157.85Zm-317.11-375.5q-41.04-41.03-41.04-98.96 0-57.92 41.04-98.96 41.03-41.04 98.96-41.04 57.92 0 98.96 41.04 41.03 41.04 41.03 98.96 0 57.93-41.03 98.96-41.04 41.04-98.96 41.04-57.93 0-98.96-41.04Zm101.26 285.66Zm54.2-328.12q23.5-23.5 23.5-56.5t-23.5-56.5q-23.5-23.5-56.5-23.5t-56.5 23.5q-23.5 23.5-23.5 56.5t23.5 56.5q23.5 23.5 56.5 23.5t56.5-23.5Zm-56.5-56.5Z"
 
 private const val THEATER_COMEDY_PATH =
     "M18.75,7.4q0.38,0 0.64-0.26T19.65,6.5T19.39,5.86T18.75,5.6T18.11,5.86T17.85,6.5t0.26,0.64T18.75,7.4Z" +

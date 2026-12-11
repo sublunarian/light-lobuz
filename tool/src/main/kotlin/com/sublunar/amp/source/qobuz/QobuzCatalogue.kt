@@ -2,9 +2,10 @@ package com.sublunar.amp.source.qobuz
 
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.CatalogueArtist
-import com.sublunar.amp.data.CatalogueArtistPage
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueHit
+import com.sublunar.amp.data.CatalogueLabel
+import com.sublunar.amp.data.CatalogueProfile
 import com.sublunar.amp.data.CatalogueSection
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.source.serverJson
@@ -46,6 +47,12 @@ internal data class QobuzDates(val original: String? = null)
 @Serializable
 internal data class QobuzPageArtist(val id: Long = 0, val name: QobuzName? = null)
 
+/** An artist as label pages list them: a plain name, and what they did on the record. */
+@Serializable
+internal data class QobuzRoleArtist(val id: Long = 0, val name: String? = null, val roles: List<String> = emptyList())
+
+private fun List<QobuzRoleArtist>.main(): String? = (firstOrNull { "main-artist" in it.roles } ?: firstOrNull())?.name
+
 @Serializable
 internal data class QobuzPageAlbum(
     val id: String = "",
@@ -53,9 +60,11 @@ internal data class QobuzPageAlbum(
     val version: String? = null,
     val image: QobuzImage? = null,
     val artist: QobuzPageArtist? = null,
+    val artists: List<QobuzRoleArtist> = emptyList(),
     val dates: QobuzDates? = null,
     val rights: QobuzRights? = null,
     @SerialName("tracks_count") val tracksCount: Int = 0,
+    @SerialName("track_count") val trackCount: Int = 0,
     val duration: Long = 0,
     val genre: QobuzGenre? = null,
 )
@@ -67,8 +76,21 @@ internal data class QobuzPageTrack(
     val version: String? = null,
     val duration: Long = 0,
     val artist: QobuzPageArtist? = null,
+    val artists: List<QobuzRoleArtist> = emptyList(),
     val album: QobuzPageAlbum? = null,
     val rights: QobuzRights? = null,
+)
+
+/** One of a label page's release lists: "all" is the label's, newest first. */
+@Serializable
+internal data class QobuzLabelSection(val id: String = "", val data: QobuzReleaseList? = null)
+
+@Serializable
+internal data class QobuzLabelPage(
+    val id: Long = 0,
+    val name: String? = null,
+    @SerialName("top_tracks") val topTracks: List<QobuzPageTrack> = emptyList(),
+    val releases: List<QobuzLabelSection> = emptyList(),
 )
 
 @Serializable
@@ -155,23 +177,23 @@ internal fun QobuzSearch.toHits(filter: CatalogueFilter, userId: String): Pair<L
 internal fun QobuzPageAlbum.toAlbum(): Album = Album(
     id = id,
     title = titled(title, version),
-    artist = artist?.name?.display.orEmpty(),
+    artist = artist?.name?.display ?: artists.main().orEmpty(),
     coverArtId = image?.large ?: image?.small ?: image?.thumbnail,
     durationMs = duration * 1000,
-    songCount = tracksCount,
+    songCount = tracksCount.takeIf { it > 0 } ?: trackCount,
     year = dates?.original?.take(4)?.toIntOrNull(),
     genre = genre?.name.orEmpty(),
 )
 
 private fun QobuzPageTrack.toTrack(): Track {
-    val artistName = artist?.name?.display.orEmpty()
+    val artistName = artist?.name?.display ?: artists.main().orEmpty()
     val name = titled(title, version)
     return Track(
         id = id.toString(),
         title = if (rights?.streamable != false) name else "$name$PREVIEW_MARK",
         artist = artistName,
         album = album?.let { titled(it.title, it.version) }.orEmpty(),
-        albumArtist = album?.artist?.name?.display ?: artistName,
+        albumArtist = album?.artist?.name?.display ?: album?.artists?.main() ?: artistName,
         albumId = album?.id?.ifBlank { null },
         coverArtId = album?.image?.let { it.large ?: it.small ?: it.thumbnail },
         durationMs = duration * 1000,
@@ -189,13 +211,7 @@ private fun QobuzPageTrack.toTrack(): Track {
  * The page, with [whole] standing in for each section artist/page cut short:
  * that section read in full from the artist's release list.
  */
-internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>): CatalogueArtistPage {
-    val portrait = images?.portrait
-    val image = if (portrait?.hash != null) {
-        "https://static.qobuz.com/images/artists/covers/large/${portrait.hash}.${portrait.format ?: "jpg"}"
-    } else {
-        null
-    }
+internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>): CatalogueProfile {
     val sections = releases.mapNotNull { section ->
         val title = RELEASE_SECTIONS[section.type] ?: return@mapNotNull null
         val albums = (whole[section.type]?.takeIf { it.isNotEmpty() } ?: section.items)
@@ -204,9 +220,24 @@ internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>): C
             .map { it.toAlbum() }
         if (albums.isEmpty()) null else CatalogueSection(title, albums)
     }
-    return CatalogueArtistPage(
-        artist = CatalogueArtist(id.toString(), name?.display.orEmpty(), image),
+    return CatalogueProfile(
+        name = name?.display.orEmpty(),
         topTracks = topTracks.filter { it.rights?.let { r -> r.streamable || r.sampleable } != false }.map { it.toTrack() },
         sections = sections,
     )
 }
+
+/** The label's page, its releases [all] as the release list has them, or as the page gave them. */
+internal fun QobuzLabelPage.toPage(all: List<QobuzPageAlbum>): CatalogueProfile {
+    val releases = all.ifEmpty { releases.firstOrNull { it.id == "all" }?.data?.items.orEmpty() }
+        .filter { it.listed() }
+        .distinctBy { it.id }
+        .map { it.toAlbum() }
+    return CatalogueProfile(
+        name = name.orEmpty(),
+        topTracks = topTracks.filter { it.rights?.let { r -> r.streamable || r.sampleable } != false }.map { it.toTrack() },
+        sections = if (releases.isEmpty()) emptyList() else listOf(CatalogueSection("Releases", releases)),
+    )
+}
+
+internal fun QobuzLabel.toCatalogueLabel() = CatalogueLabel(id.toString(), name.orEmpty())

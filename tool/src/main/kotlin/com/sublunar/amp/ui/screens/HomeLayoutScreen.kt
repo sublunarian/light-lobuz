@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.sublunar.amp.App
 import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.HomeLayout
+import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.ui.components.AutoScroll
 import com.sublunar.amp.ui.components.DragHandle
 import com.sublunar.amp.ui.components.SEVEN_ROW_PX
@@ -50,7 +51,11 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val sources by App.settings.sources.state.collectAsState()
         // Nothing can be downloaded (the phone's own music alone): Downloaded never
         // shows on the home, so it isn't offered. Its switch is kept for a server.
-        val hidden = if (sources.any { it.supportsDownloads }) emptySet() else setOf(HomeCategory.DOWNLOADED)
+        val hidden = buildSet {
+            if (sources.none { it.supportsDownloads }) add(HomeCategory.DOWNLOADED)
+            // Following is a catalogue's: only Qobuz lists what is followed.
+            if (sources.none { it.kind == SourceKind.QOBUZ }) add(HomeCategory.FOLLOWING)
+        }
         val order = layout.order - hidden
         // Only those on are dragged, and only among themselves: the ones off sit below, untouched.
         val listed = layout.listed - hidden
