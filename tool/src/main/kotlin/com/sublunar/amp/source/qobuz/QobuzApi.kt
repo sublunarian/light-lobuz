@@ -29,12 +29,12 @@ import kotlinx.coroutines.CancellationException
 internal class QobuzApi(private val http: ServerHttp, private val token: String?) {
 
     suspend fun get(path: String, params: List<Pair<String, String>> = emptyList(), quick: Boolean = false): String =
-        withKeys { keys -> send(path) { client(quick).get(serverUrl(BASE, path, params)) { headers(keys) } } }
+        withKeys { keys -> send(path) { client(quick).get(serverUrl(BASE, "/$path", params)) { headers(keys) } } }
 
     suspend fun postForm(path: String, query: List<Pair<String, String>> = emptyList(), form: List<Pair<String, String>> = emptyList()): String =
         withKeys { keys ->
             send(path) {
-                client(false).post(serverUrl(BASE, path, query)) {
+                client(false).post(serverUrl(BASE, "/$path", query)) {
                     headers(keys)
                     contentType(ContentType.Application.FormUrlEncoded)
                     setBody(com.sublunar.amp.source.queryOf(form))
@@ -45,7 +45,7 @@ internal class QobuzApi(private val http: ServerHttp, private val token: String?
     suspend fun postJson(path: String, json: String): String =
         withKeys { keys ->
             send(path) {
-                client(false).post(serverUrl(BASE, path)) {
+                client(false).post(serverUrl(BASE, "/$path")) {
                     headers(keys)
                     contentType(ContentType.Application.Json)
                     setBody(json)
@@ -69,7 +69,7 @@ internal class QobuzApi(private val http: ServerHttp, private val token: String?
                 val query = params + listOf("request_ts" to at, "request_sig" to signature)
                 val path = "$obj/$method"
                 try {
-                    val body = send(path) { client(false).get(serverUrl(BASE, path, query)) { headers(keys) } }
+                    val body = send(path) { client(false).get(serverUrl(BASE, "/$path", query)) { headers(keys) } }
                     QobuzKeyStore.worked(secret)
                     return body
                 } catch (e: QobuzException) {
@@ -109,7 +109,7 @@ internal class QobuzApi(private val http: ServerHttp, private val token: String?
     }
 
     companion object {
-        const val BASE = "https://www.qobuz.com/api.json/0.2/"
+        const val BASE = "https://www.qobuz.com/api.json/0.2"
 
         /** Qobuz's "no" for [path], with its own words where it gave them — they carry no account details. */
         fun failure(path: String, status: Int, body: String): QobuzException {

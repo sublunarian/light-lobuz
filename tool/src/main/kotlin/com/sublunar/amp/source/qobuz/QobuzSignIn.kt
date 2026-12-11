@@ -124,7 +124,10 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
         stop()
         val ip = wifiAddress() ?: return null
         val server = try {
-            ServerSocket(0, BACKLOG, ip)
+            // Every address, not the Wi-Fi one alone, so a port forwarded to
+            // this phone's loopback (adb, the emulator) reaches it too. The key
+            // in the path keeps it to whoever was shown the address.
+            ServerSocket(0, BACKLOG)
         } catch (e: IOException) {
             Log.w(TAG, "sign-in page not served: ${e.logName()}")
             return null
@@ -156,10 +159,14 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
             client.soTimeout = READ_TIMEOUT_MS
             val head = readHead(client.getInputStream()) ?: return
             val target = head.substringBefore("\r\n").split(' ').getOrNull(1) ?: return
+            // The address the browser reached this page at, which is where Qobuz
+            // sends it back to: the phone's Wi-Fi address, or a forwarded port.
+            val host = head.split("\r\n").firstOrNull { it.startsWith("Host:", ignoreCase = true) }
+                ?.substringAfter(':')?.trim()?.takeIf { HOST.matches(it) }
             val path = target.substringBefore('?')
             val query = parseQuery(target.substringAfter('?', ""))
             val page = when (path) {
-                "/$key", "/$key/" -> startPage()
+                "/$key", "/$key/" -> startPage(host?.let { "http://$it/$key" } ?: root)
                 "/$key/callback" -> {
                     val code = query["code_autorisation"] ?: query["code"]
                     if (code.isNullOrBlank()) resultPage(QobuzSignIn.Outcome.Failed("Qobuz came back without a code. Try again.")) else finish(QobuzCredential.Code(code))
@@ -186,8 +193,8 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
         return QobuzCredential.CodeOrToken(text)
     }
 
-    private fun startPage(): String {
-        val signIn = runCatching { runBlocking { QobuzSignIn.signInPage("$root/callback") } }.getOrNull()
+    private fun startPage(here: String): String {
+        val signIn = runCatching { runBlocking { QobuzSignIn.signInPage("$here/callback") } }.getOrNull()
             ?: return page(
                 "Couldn't reach Qobuz",
                 "<p>The phone couldn't read what Qobuz's sign-in needs. Check its connection, then reload this page.</p>",
@@ -276,6 +283,7 @@ internal class QobuzSignInServer(private val signIn: suspend (QobuzCredential) -
         const val READ_TIMEOUT_MS = 15_000
         const val MAX_HEAD_BYTES = 16 * 1024
         const val END_OF_HEAD = "\r\n\r\n"
+        val HOST = Regex("""[A-Za-z0-9.\-]+(:\d{1,5})?""")
     }
 }
 
