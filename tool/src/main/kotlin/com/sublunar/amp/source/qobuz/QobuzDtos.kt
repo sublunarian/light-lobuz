@@ -95,6 +95,8 @@ internal data class QobuzPlaylist(
     @SerialName("tracks_count") val tracksCount: Int = 0,
     @SerialName("created_at") val createdAt: Long = 0,
     @SerialName("updated_at") val updatedAt: Long = 0,
+    /** When the account subscribed to someone else's playlist. */
+    @SerialName("subscribed_at") val subscribedAt: Long? = null,
     val images300: List<String> = emptyList(),
     val images: List<String> = emptyList(),
     @SerialName("image_rectangle") val imageRectangle: List<String> = emptyList(),

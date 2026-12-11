@@ -20,6 +20,8 @@ import com.sublunar.amp.data.Track
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.source.ServerHttp
 import com.sublunar.amp.source.serverJson
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.addJsonObject
@@ -111,7 +113,9 @@ class QobuzClient(
         Catalogue.libraryChanged()
     }
 
-    override suspend fun getPlaylists(): List<Playlist> {
+    override suspend fun getPlaylists(): List<Playlist> = userPlaylists().map { it.toPlaylist(userId) }
+
+    private suspend fun userPlaylists(): List<QobuzPlaylist> {
         val playlists = mutableListOf<QobuzPlaylist>()
         var offset = 0
         do {
@@ -121,7 +125,7 @@ class QobuzClient(
             playlists += page.items
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
-        return playlists.map { it.toPlaylist(userId) }
+        return playlists
     }
 
     override suspend fun getPlaylistTracks(id: String): List<Track> {
@@ -335,6 +339,27 @@ class QobuzClient(
             favorites = (trackRows + releaseRows).sortedByDescending { it.second }.map { it.first },
             following = following,
         )
+    }
+
+    /**
+     * As Qobuz's library opens, before a filter is picked: everything added
+     * and followed, and the playlists, newest first. A playlist dates from its
+     * subscribing, or its making when it is the account's own.
+     */
+    override suspend fun catalogueRecent(): List<CatalogueHit> = coroutineScope {
+        val playlists = async { userPlaylists() }
+        val library = catalogueLibrary()
+        val favorites = favorites()
+        val added = HashMap<String, Long>()
+        favorites.tracks.forEach { added["tr-${it.id}"] = it.favoritedAt ?: 0 }
+        favorites.albums.forEach { added["al-${it.id}"] = it.favoritedAt ?: 0 }
+        favorites.artists.forEach { added["ar-${it.id}"] = it.favoritedAt ?: 0 }
+        favorites.labels.forEach { added["lb-${it.id}"] = it.favoritedAt ?: 0 }
+        val lists = playlists.await().map { playlist ->
+            CatalogueHit.OfPlaylist(playlist.toPlaylist(userId), playlist.owner?.name.orEmpty())
+                .also { added[it.key] = playlist.subscribedAt ?: playlist.createdAt }
+        }
+        (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
     }
 
     // --- Reporting plays ---------------------------------------------------------

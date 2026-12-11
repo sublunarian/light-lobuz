@@ -23,14 +23,15 @@ import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.CancellationException
 
 /**
- * One of the library home's lists for a catalogue — Tracks, Releases, Artists,
- * Favorites or Following — as Qobuz's apps list them, newest first. Read again
- * each time it shows and when a favorite changes, so a like undone is gone.
+ * One of the library home's lists for a catalogue — Recently Added, Tracks,
+ * Releases, Artists, Favorites or Following — as Qobuz's apps list them, newest
+ * first. Read again each time it shows and when a favorite changes, so a like
+ * undone is gone.
  */
 class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: HomeCategory) : AmpScreen<Unit>(sealed) {
 
     // On the screen, which outlives its composition under the pages it opens.
-    private val library = mutableStateOf<CatalogueLibrary?>(null)
+    private val hits = mutableStateOf<List<CatalogueHit>?>(null)
     private val failed = mutableStateOf(false)
 
     @Composable
@@ -39,7 +40,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         LaunchedEffect(changes) {
             val catalogue = App.serverClient.value as? CatalogueServer ?: return@LaunchedEffect
             try {
-                library.value = catalogue.catalogueLibrary()
+                hits.value = catalogue.read()
                 failed.value = false
             } catch (e: CancellationException) {
                 throw e
@@ -50,18 +51,20 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         }
         val favoriteRule by App.library.favoriteRule.collectAsState()
         val listState = rememberListAnchor("catalogue-library:${category.name}")
-        val hits = library.value?.let { hitsOf(it) }
+        val shown = hits.value
         LibrarySubPage {
             AppHeader(onBack = { goBack() }, title = category.title)
             when {
-                hits == null && failed.value -> EmptyState("Qobuz didn't answer")
-                hits == null -> CenteredNote("Loading…")
-                hits.isEmpty() -> EmptyState(emptyNote())
+                shown == null && failed.value -> EmptyState("Qobuz didn't answer")
+                shown == null -> CenteredNote("Loading…")
+                shown.isEmpty() -> EmptyState(emptyNote())
                 else -> {
-                    val tracks = hits.filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
+                    val tracks = shown.filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
                     ScrollableList(state = listState) {
-                        items(hits, key = { it.key }) { hit ->
-                            CatalogueHitRow(hit, kind = category == HomeCategory.FAVORITES, favoriteRule = favoriteRule) { track ->
+                        items(shown, key = { it.key }) { hit ->
+                            // In the mixed lists, each row says what it is.
+                            val kind = category == HomeCategory.FAVORITES || category == HomeCategory.RECENT
+                            CatalogueHitRow(hit, kind = kind, favoriteRule = favoriteRule) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }
@@ -70,6 +73,9 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
             }
         }
     }
+
+    private suspend fun CatalogueServer.read(): List<CatalogueHit> =
+        if (category == HomeCategory.RECENT) catalogueRecent() else hitsOf(catalogueLibrary())
 
     private fun hitsOf(library: CatalogueLibrary): List<CatalogueHit> = when (category) {
         HomeCategory.SONGS -> library.tracks.map { CatalogueHit.OfTrack(it) }
@@ -85,6 +91,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         HomeCategory.ALBUMS -> "No releases in your library"
         HomeCategory.ARTISTS -> "No artists in your library"
         HomeCategory.FOLLOWING -> "You don't follow anyone yet"
+        HomeCategory.RECENT -> "Your library is empty"
         else -> "No favorites yet"
     }
 }

@@ -729,7 +729,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.ARTISTS, HomeCategory.ALBUMS, HomeCategory.SONGS -> !downloaded || holdings.downloads
             HomeCategory.GENRES -> (if (downloaded) holdings.downloadedGenres else holdings.genres).isNotEmpty()
             HomeCategory.FAVORITES -> if (catalogue) !downloaded else liked.isNotEmpty()
-            HomeCategory.FOLLOWING -> catalogue && !downloaded
+            HomeCategory.RECENT, HomeCategory.FOLLOWING -> catalogue && !downloaded
             HomeCategory.DOWNLOADED -> !downloaded && holdings.downloads
         }
         if (!available) return@mapNotNull null
@@ -751,7 +751,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.GENRES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.GENRES, downloaded)) })
             HomeCategory.FAVORITES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.FAVORITES, downloaded)) })
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
-            HomeCategory.FOLLOWING -> ({})
+            HomeCategory.RECENT, HomeCategory.FOLLOWING -> ({})
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
         IndexEntry(
@@ -806,6 +806,7 @@ private val LIKED_ORDER = listOf(LibraryTab.ARTISTS, LibraryTab.ALBUMS, LibraryT
 
 /** The home's categories a catalogue lists itself, in [CatalogueLibraryScreen]. */
 private val CATALOGUE_LISTS = setOf(
+    HomeCategory.RECENT,
     HomeCategory.SONGS,
     HomeCategory.ALBUMS,
     HomeCategory.ARTISTS,
@@ -861,6 +862,7 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.GENRES -> AppIcons.Genres
     HomeCategory.FAVORITES -> AppIcons.Favorite
     HomeCategory.FOLLOWING -> AppIcons.Following
+    HomeCategory.RECENT -> AppIcons.Recent
     HomeCategory.DOWNLOADED -> download
 }
 
@@ -878,7 +880,7 @@ private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
     HomeCategory.ARTISTS -> LibraryTab.ARTISTS
     HomeCategory.ALBUMS -> LibraryTab.ALBUMS
     HomeCategory.SONGS -> LibraryTab.SONGS
-    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.DOWNLOADED -> null
+    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.DOWNLOADED -> null
 }
 
 /**

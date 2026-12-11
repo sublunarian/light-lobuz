@@ -94,6 +94,9 @@ interface CatalogueServer {
 
     /** The account's library, as the catalogue's own apps show it. */
     suspend fun catalogueLibrary(): CatalogueLibrary
+
+    /** All of the library in one list, newest first: what was added and followed, and the playlists. */
+    suspend fun catalogueRecent(): List<CatalogueHit>
 }
 
 /**
