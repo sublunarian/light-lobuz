@@ -18,6 +18,7 @@ import com.sublunar.amp.data.Playlist
 import com.sublunar.amp.data.Starred
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.data.TimelineState
+import com.sublunar.amp.data.KnownStream
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.isReorderOf
 import com.sublunar.amp.data.placementMoves
@@ -312,6 +313,11 @@ class QobuzClient(
     ): String = "$STREAM_SCHEME${track.id}/${formatId(format)}"
 
     override val resolvesStreams: Boolean get() = true
+
+    // Qobuz's files, as they are, with byte ranges: a speaker needs no probe,
+    // which the address above couldn't answer anyway.
+    override fun knownStream(track: Track, format: StreamFormat): KnownStream =
+        KnownStream(mime = if (formatId(format) == MP3_320) "audio/mpeg" else "audio/flac", ranges = true)
 
     override suspend fun resolveStreamUrl(url: String, fresh: Boolean): String {
         val (trackId, format) = url.removePrefix(STREAM_SCHEME).split('/').let { it[0] to it[1].toInt() }

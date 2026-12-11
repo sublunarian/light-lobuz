@@ -275,10 +275,7 @@ class SourceBoundaryTest {
          * Fenced folders left out of their registry on purpose, with why: still
          * fenced, so nothing else reaches in, but nothing plays to them.
          */
-        val UNREGISTERED: Map<String, String> = mapOf(
-            "dlna" to "AmpQobuz has no casting yet: the speakers' code stays for when it comes back",
-            "airplay" to "AmpQobuz has no casting yet: the speakers' code stays for when it comes back",
-        )
+        val UNREGISTERED: Map<String, String> = emptyMap()
 
         /** Folders that may not name a package at all, each with why. */
         val KEPT_APART: List<Apart> = listOf(

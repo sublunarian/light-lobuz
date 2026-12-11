@@ -195,6 +195,10 @@ internal class DlnaOutput(private val host: OutputHost) : Output {
         upstream = { relayUpstream },
         allowed = { DlnaCast.allowsNetwork() },
         log = ::log,
+        resolve = { url, fresh ->
+            val server = host.client()
+            if (server?.resolvesStreams == true) runBlocking(Dispatchers.IO) { server.resolveStreamUrl(url, fresh) } else url
+        },
     )
 
     // A cold transcode can take a while to say anything, and the speaker is left waiting either way.

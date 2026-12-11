@@ -40,6 +40,10 @@ internal class SpeakerRelay(
     private val upstream: () -> OkHttpClient,
     private val allowed: () -> Boolean,
     private val log: (String) -> Unit,
+    // What an address stands for, asked each time a stream is opened, and
+    // asked again, fresh, when the server turns that away: for a server whose
+    // file addresses expire (Qobuz). See MusicServer.resolveStreamUrl.
+    private val resolve: (url: String, fresh: Boolean) -> String = { url, _ -> url },
     private val localAddressFacing: (InetAddress) -> InetAddress? = ::routeTo,
 ) {
     private class Connection(val socket: Socket) {
@@ -194,16 +198,36 @@ internal class SpeakerRelay(
             request.token?.let(urls::get)?.also { tokens[it] }
         } ?: return reply(output, 404, "Not Found")
         if (!allowed()) return reply(output, 503, "Service Unavailable")
-        val call = upstream().newCall(upstreamRequest(url, request))
-        connection.call = call
-        if (connection.cut) return call.cancel()
-        val response = try {
-            call.execute()
-        } catch (e: IOException) {
-            log("relay: server unreachable: ${e.logName()}")
-            return reply(output, 502, "Bad Gateway")
+        val (first, resolved) = fetch(url, fresh = false, request, connection) ?: return reply(output, 502, "Bad Gateway")
+        val response = if (resolved && first.code in EXPIRED) {
+            first.close()
+            fetch(url, fresh = true, request, connection)?.first ?: return reply(output, 502, "Bad Gateway")
+        } else {
+            first
         }
         response.use { relay(it, request, output) }
+    }
+
+    /** The server's answer for [url], and whether [url] was resolved to another address to get it. */
+    private fun fetch(url: String, fresh: Boolean, request: SpeakerRequest, connection: Connection): Pair<Response, Boolean>? {
+        val target = try {
+            resolve(url, fresh)
+        } catch (e: Exception) {
+            log("relay: no address for the stream: ${e.logName()}")
+            return null
+        }
+        val call = upstream().newCall(upstreamRequest(target, request))
+        connection.call = call
+        if (connection.cut) {
+            call.cancel()
+            return null
+        }
+        return try {
+            call.execute() to (target != url)
+        } catch (e: IOException) {
+            log("relay: server unreachable: ${e.logName()}")
+            null
+        }
     }
 
     private fun relay(response: Response, request: SpeakerRequest, output: OutputStream) {
@@ -307,6 +331,9 @@ internal class SpeakerRelay(
         const val MAX_HEAD_BYTES = 8 * 1024
         const val COPY_BYTES = 64 * 1024
         val PASSED_ON = listOf("Content-Type", "Content-Range", "Accept-Ranges")
+
+        /** What a server answers for an address of its own that has run out. */
+        val EXPIRED = setOf(401, 403, 404, 410)
         val CRLF = "\r\n".toByteArray(Charsets.ISO_8859_1)
         val LAST_CHUNK = "0\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
         val END_OF_HEAD = "\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
