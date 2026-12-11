@@ -109,9 +109,6 @@ interface CatalogueServer {
      * catalogue's own apps go on when a queue runs out; none of [exclude].
      */
     suspend fun catalogueRadio(seeds: List<String>, exclude: Collection<String>, limit: Int): List<Track>
-
-    /** The catalogue's newest releases, as its own apps list them, newest first. */
-    suspend fun catalogueNewReleases(): List<Album>
 }
 
 /**

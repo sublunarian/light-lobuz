@@ -24,13 +24,6 @@ private const val MEDIA_OUTPUT_INSET = 1.6f
 /** Material Symbols' `history` at weight 300: a clock turned back, for Recently Added; enlarged as the star is. */
 val HistorySymbol: ImageVector by lazy { symbol960("HistorySymbol", HISTORY_PATH, inset = STAR_INSET * 40) }
 
-/**
- * Material Symbols' `release_alert` at weight 300, the badge Material Icons
- * called `new_releases`, for New Releases. Drawn a little smaller than the
- * clock: its points reach nearly to the edge.
- */
-val ReleaseAlertSymbol: ImageVector by lazy { symbol960("ReleaseAlertSymbol", RELEASE_ALERT_PATH, inset = 60f) }
-
 /** Material Symbols' `how_to_reg` at weight 300: a person ticked, for Following, as Qobuz marks a followed artist; enlarged as the star is. */
 val HowToRegSymbol: ImageVector by lazy { symbol960("HowToRegSymbol", HOW_TO_REG_PATH, inset = STAR_INSET * 40) }
 
@@ -99,9 +92,6 @@ private const val MEDIA_OUTPUT_PATH =
         "H11.92q-0.75,0-1.28-0.53t-0.53-1.28V15.73q0-2.37 1.66-4.03t4.03-1.66t4.03,1.66t1.66,4.03v3.96" +
         "q0,0.75-0.53,1.28T19.69,21.5H18.12V16.81h2.19V15.73q0-1.88-1.31-3.19t-3.19-1.31t-3.19,1.31t-1.31,3.19" +
         "v1.08H13.5V21.5Z"
-
-private const val RELEASE_ALERT_PATH =
-    "m352.46-85.39-71.38-120.3-135.54-29.7 13.23-139.53L66.93-480l91.84-105.08-13.23-139.53 135.54-29.7 71.38-120.3L480-820.46l127.54-54.15 71.38 120.3 135.54 29.7-13.23 139.53L893.07-480l-91.84 105.08 13.23 139.53-135.54 29.7-71.38 120.3L480-139.54 352.46-85.39ZM378-162l102-43.23L583.23-162 640-258l110-25.23L740-396l74-84-74-85.23L750-678l-110-24-58-96-102 43.23L376.77-798 320-702l-110 24 10 112.77L146-480l74 84-10 114 110 24 58 96Zm102-318Zm22.92 179.85q9.39-9.39 9.39-22.93T502.92-346q-9.38-9.38-22.92-9.38-13.54 0-22.92 9.38-9.39 9.38-9.39 22.92 0 13.54 9.39 22.93 9.38 9.38 22.92 9.38 13.54 0 22.92-9.38ZM450-436.92h60v-240h-60v240Z"
 
 private const val HISTORY_PATH =
     "M479.23-140q-129.92 0-226.46-85.54Q156.23-311.08 141.62-440h61.23Q218-336.38 296.12-268.19 374.23-200 479.23-200q117 0 198.5-81.5t81.5-198.5q0-117-81.5-198.5T479.23-760q-65.54 0-122.84 29.12-57.31 29.11-98.7 80.11h104.62v60H159.23v-203.08h60v94.77q48.69-57.46 116.62-89.19Q403.77-820 479.23-820q70.77 0 132.62 26.77 61.84 26.77 107.84 72.77t72.77 107.85q26.77 61.84 26.77 132.61 0 70.77-26.77 132.61-26.77 61.85-72.77 107.85-46 46-107.84 72.77Q550-140 479.23-140Zm120.08-178.92L450.39-467.85V-680h59.99v187.85l131.08 131.07-42.15 42.16Z"

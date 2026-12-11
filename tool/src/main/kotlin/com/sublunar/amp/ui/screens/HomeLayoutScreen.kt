@@ -52,11 +52,10 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         // shows on the home, so it isn't offered. Its switch is kept for a server.
         val hidden = buildSet {
             if (sources.none { it.supportsDownloads }) add(HomeCategory.DOWNLOADED)
-            // A catalogue's alone: only Qobuz lists what is followed, everything by when, and what is new.
+            // A catalogue's alone: only Qobuz lists what is followed, and everything by when.
             if (sources.none { it.supportsCatalogue }) {
                 add(HomeCategory.FOLLOWING)
                 add(HomeCategory.RECENT)
-                add(HomeCategory.NEW_RELEASES)
             }
         }
         val order = layout.order - hidden

@@ -99,7 +99,7 @@ class SettingsKeysTest {
                 "pref.rowMark" to "LIKED",
                 "pref.artworkMode" to "NONE",
                 "pref.homeCategories" to
-                    "GENRES,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,NEW_RELEASES,DOWNLOADED",
+                    "GENRES,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,DOWNLOADED",
                 "pref.radioAfterQueue" to false,
             ),
             store.all(),

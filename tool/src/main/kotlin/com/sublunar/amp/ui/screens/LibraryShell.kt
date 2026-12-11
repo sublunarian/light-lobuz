@@ -729,7 +729,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.ARTISTS, HomeCategory.ALBUMS, HomeCategory.SONGS -> !downloaded || holdings.downloads
             HomeCategory.GENRES -> (if (downloaded) holdings.downloadedGenres else holdings.genres).isNotEmpty()
             HomeCategory.FAVORITES -> if (catalogue) !downloaded else liked.isNotEmpty()
-            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.NEW_RELEASES -> catalogue && !downloaded
+            HomeCategory.RECENT, HomeCategory.FOLLOWING -> catalogue && !downloaded
             HomeCategory.DOWNLOADED -> !downloaded && holdings.downloads
         }
         if (!available) return@mapNotNull null
@@ -751,7 +751,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.GENRES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.GENRES, downloaded)) })
             HomeCategory.FAVORITES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.FAVORITES, downloaded)) })
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
-            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.NEW_RELEASES -> ({})
+            HomeCategory.RECENT, HomeCategory.FOLLOWING -> ({})
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
         IndexEntry(
@@ -812,7 +812,6 @@ private val CATALOGUE_LISTS = setOf(
     HomeCategory.ARTISTS,
     HomeCategory.FAVORITES,
     HomeCategory.FOLLOWING,
-    HomeCategory.NEW_RELEASES,
 )
 
 /**
@@ -864,7 +863,6 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.FAVORITES -> AppIcons.Favorite
     HomeCategory.FOLLOWING -> AppIcons.Following
     HomeCategory.RECENT -> AppIcons.Recent
-    HomeCategory.NEW_RELEASES -> AppIcons.NewReleases
     HomeCategory.DOWNLOADED -> download
 }
 
@@ -882,9 +880,7 @@ private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
     HomeCategory.ARTISTS -> LibraryTab.ARTISTS
     HomeCategory.ALBUMS -> LibraryTab.ALBUMS
     HomeCategory.SONGS -> LibraryTab.SONGS
-    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.NEW_RELEASES,
-    HomeCategory.DOWNLOADED,
-    -> null
+    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.DOWNLOADED -> null
 }
 
 /**

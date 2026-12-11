@@ -8,7 +8,6 @@ import com.sublunar.amp.data.HomeCategory.DOWNLOADED
 import com.sublunar.amp.data.HomeCategory.FAVORITES
 import com.sublunar.amp.data.HomeCategory.FOLLOWING
 import com.sublunar.amp.data.HomeCategory.GENRES
-import com.sublunar.amp.data.HomeCategory.NEW_RELEASES
 import com.sublunar.amp.data.HomeCategory.PLAYLISTS
 import com.sublunar.amp.data.HomeCategory.RECENT
 import com.sublunar.amp.data.HomeCategory.SONGS
@@ -23,7 +22,7 @@ class HomeLayoutTest {
     fun `by default everything but Genres, Qobuz's lists in its own order`() {
         val layout = HomeLayout.DEFAULT
         assertEquals(
-            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED),
+            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED),
             layout.listed,
         )
         assertEquals(HomeCategory.entries, layout.order)
@@ -43,7 +42,7 @@ class HomeLayoutTest {
             .moved(GENRES, 0)
             .moved(SONGS, 1)
         assertEquals(
-            listOf(GENRES, SONGS, RECENT, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED),
+            listOf(GENRES, SONGS, RECENT, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED),
             layout.listed,
         )
         assertEquals(layout, HomeLayout.decode(layout.encode()))
@@ -53,12 +52,12 @@ class HomeLayoutTest {
     fun `a switched-off category leads those off, and one switched on ends those on`() {
         val off = HomeLayout.DEFAULT.toggled(ARTISTS)
         assertEquals(
-            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, ARTISTS, GENRES),
+            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, FAVORITES, FOLLOWING, DOWNLOADED, ARTISTS, GENRES),
             off.order,
         )
         val on = off.toggled(GENRES)
         assertEquals(
-            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, GENRES, ARTISTS),
+            listOf(RECENT, PLAYLISTS, SONGS, ALBUMS, FAVORITES, FOLLOWING, DOWNLOADED, GENRES, ARTISTS),
             on.order,
         )
     }
@@ -66,7 +65,7 @@ class HomeLayoutTest {
     @Test
     fun `a stored layout with one off among those on reads with it at the bottom`() {
         assertEquals(
-            listOf(PLAYLISTS, ALBUMS, RECENT, SONGS, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, GENRES),
+            listOf(PLAYLISTS, ALBUMS, RECENT, SONGS, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED, GENRES),
             HomeLayout.decode("PLAYLISTS,-GENRES,ALBUMS").order,
         )
     }
@@ -78,7 +77,7 @@ class HomeLayoutTest {
             HomeLayout.DEFAULT.moved(GENRES, -3).order,
         )
         assertEquals(
-            listOf(RECENT, SONGS, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, PLAYLISTS, GENRES),
+            listOf(RECENT, SONGS, ALBUMS, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED, PLAYLISTS, GENRES),
             HomeLayout.DEFAULT.moved(PLAYLISTS, 99).order,
         )
     }
@@ -87,7 +86,7 @@ class HomeLayoutTest {
     fun `a move on a page without Downloaded leaves Downloaded where it was`() {
         val moved = HomeLayout.DEFAULT.moved(PLAYLISTS, 4, hidden = setOf(DOWNLOADED))
         assertEquals(
-            listOf(RECENT, SONGS, ALBUMS, ARTISTS, PLAYLISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, GENRES),
+            listOf(RECENT, SONGS, ALBUMS, ARTISTS, PLAYLISTS, FAVORITES, FOLLOWING, DOWNLOADED, GENRES),
             moved.order,
         )
         assertEquals(HomeLayout.DEFAULT.shown, moved.shown)
@@ -97,12 +96,12 @@ class HomeLayoutTest {
     fun `an unknown name is skipped, a repeat counts once, and a missing category joins at the end`() {
         val layout = HomeLayout.decode("SONGS,-PLAYLISTS,COMPOSERS,SONGS, GENRES ,-ALBUMS")
         assertEquals(
-            listOf(SONGS, GENRES, RECENT, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED, PLAYLISTS, ALBUMS),
+            listOf(SONGS, GENRES, RECENT, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED, PLAYLISTS, ALBUMS),
             layout.order,
         )
         // A missing one comes in as its default has it: each of them on.
         assertEquals(
-            listOf(SONGS, GENRES, RECENT, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED),
+            listOf(SONGS, GENRES, RECENT, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED),
             layout.listed,
         )
     }
@@ -120,7 +119,7 @@ class HomeLayoutTest {
         val settings = MemoryDataStore(
             preferencesOf(stringPreferencesKey("pref.homeCategories") to "ALBUMS,-PLAYLISTS"),
         ).settings()
-        val stored = listOf(ALBUMS, RECENT, SONGS, ARTISTS, FAVORITES, FOLLOWING, NEW_RELEASES, DOWNLOADED)
+        val stored = listOf(ALBUMS, RECENT, SONGS, ARTISTS, FAVORITES, FOLLOWING, DOWNLOADED)
         assertEquals(stored, settings.homeLayout.value.listed)
         settings.homeLayout.set(settings.homeLayout.value.toggled(PLAYLISTS))
         assertEquals(stored + PLAYLISTS, settings.homeLayout.value.listed)
