@@ -7,6 +7,7 @@ import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLabel
 import com.sublunar.amp.data.CatalogueProfile
 import com.sublunar.amp.data.CatalogueSection
+import com.sublunar.amp.data.Playlist
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.source.serverJson
 import kotlinx.serialization.SerialName
@@ -107,7 +108,26 @@ internal data class QobuzArtistPage(
     val images: QobuzArtistImages? = null,
     @SerialName("top_tracks") val topTracks: List<QobuzPageTrack> = emptyList(),
     val releases: List<QobuzReleaseSection> = emptyList(),
+    @SerialName("last_release") val lastRelease: QobuzPageAlbum? = null,
+    val playlists: QobuzArtistPlaylists? = null,
 )
+
+@Serializable
+internal data class QobuzArtistPlaylists(
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val items: List<QobuzArtistPlaylist> = emptyList(),
+)
+
+/** One of Qobuz's own playlists of an artist, as their page lists it: its picture wide, not square. */
+@Serializable
+internal data class QobuzArtistPlaylist(
+    val id: Long = 0,
+    val title: String = "",
+    val images: QobuzPlaylistImages? = null,
+)
+
+@Serializable
+internal data class QobuzPlaylistImages(val rectangle: List<String> = emptyList())
 
 @Serializable
 internal data class QobuzReleaseList(
@@ -115,7 +135,11 @@ internal data class QobuzReleaseList(
     val items: List<QobuzPageAlbum> = emptyList(),
 )
 
-/** The artist page's sections, in the web player's words; the rest (purchase only, critics' picks, upcoming) left out. */
+/**
+ * The artist page's sections, in the web player's words and the order of
+ * Qobuz's phone app; the rest (purchase only, composer only) left out, and
+ * critics' picks, which the page doesn't carry, read on their own.
+ */
 internal val RELEASE_SECTIONS = mapOf(
     "album" to "Albums",
     "epSingle" to "EPs & Singles",
@@ -123,6 +147,9 @@ internal val RELEASE_SECTIONS = mapOf(
     "compilation" to "Compilations",
     "other" to "Other",
 )
+
+/** Critics' picks, as artist/getReleasesList names them. */
+internal const val AWARDED_RELEASES = "awardedRelease"
 
 private val SEARCH_TYPES = mapOf(
     CatalogueFilter.ARTISTS to "artists",
@@ -207,24 +234,37 @@ private fun QobuzPageTrack.toTrack(): Track {
     )
 }
 
-/**
- * The page, with [whole] standing in for each section artist/page cut short:
- * that section read in full from the artist's release list.
- */
-internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>, similar: List<CatalogueArtist>): CatalogueProfile {
-    val sections = releases.mapNotNull { section ->
-        val title = RELEASE_SECTIONS[section.type] ?: return@mapNotNull null
-        val albums = (whole[section.type]?.takeIf { it.isNotEmpty() } ?: section.items)
-            .filter { it.listed() }
-            .distinctBy { it.id }
-            .map { it.toAlbum() }
-        if (albums.isEmpty()) null else CatalogueSection(title, albums)
+/** The page, with the artists Qobuz pairs with this one and the critics' picks among their releases, each read apart. */
+internal fun QobuzArtistPage.toPage(similar: List<CatalogueArtist>, awarded: List<QobuzPageAlbum>): CatalogueProfile {
+    fun albums(items: List<QobuzPageAlbum>) = items.filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }
+    val byType = releases.associateBy { it.type }
+    val sections = RELEASE_SECTIONS.mapNotNull { (type, title) ->
+        val albums = albums(byType[type]?.items.orEmpty())
+        if (albums.isEmpty()) null else CatalogueSection(title, albums, key = type)
     }
+    val latest = lastRelease?.takeIf { it.id.isNotBlank() && it.listed() }
     return CatalogueProfile(
         name = name?.display.orEmpty(),
         topTracks = topTracks.filter { it.rights?.let { r -> r.streamable || r.sampleable } != false }.map { it.toTrack() },
         sections = sections,
         similar = similar,
+        imageId = images?.portrait?.let { portrait ->
+            portrait.hash?.let { "https://static.qobuz.com/images/artists/covers/large/$it.${portrait.format ?: "jpg"}" }
+        },
+        latest = latest?.toAlbum(),
+        latestDate = latest?.dates?.original,
+        awarded = albums(awarded).takeIf { it.isNotEmpty() }?.let { CatalogueSection("Critics' Pick", it, key = AWARDED_RELEASES) },
+        playlists = playlists?.items.orEmpty().filter { it.id != 0L }.map {
+            Playlist(
+                id = it.id.toString(),
+                name = it.title,
+                coverArtId = it.images?.rectangle?.firstOrNull(),
+                createdAt = 0,
+                updatedAt = 0,
+                trackIds = emptyList(),
+                readOnly = true,
+            )
+        },
     )
 }
 
@@ -240,5 +280,8 @@ internal fun QobuzLabelPage.toPage(all: List<QobuzPageAlbum>): CatalogueProfile 
         sections = if (releases.isEmpty()) emptyList() else listOf(CatalogueSection("Releases", releases)),
     )
 }
+
+/** The releases Qobuz streams, as albums. */
+internal fun QobuzReleaseList.toAlbums(): List<Album> = items.filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }
 
 internal fun QobuzLabel.toCatalogueLabel() = CatalogueLabel(id.toString(), name.orEmpty())

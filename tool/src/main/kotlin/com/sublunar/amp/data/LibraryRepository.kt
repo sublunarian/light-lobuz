@@ -766,6 +766,22 @@ class LibraryRepository(
     }
 
     /**
+     * A radio from an artist's or a record's songs: the first of [seeds], then
+     * what the catalogue picks to follow the first few, none of them [seeds]
+     * again. Empty where the source has no catalogue, or nothing came back.
+     */
+    suspend fun radioOf(seeds: List<Track>): List<Track> {
+        val client = serverClient.value as? CatalogueServer ?: return emptyList()
+        val first = seeds.firstOrNull { !PhoneFiles.isPhoneFile(it.id) } ?: return emptyList()
+        val heard = seeds.mapTo(HashSet()) { it.id }
+        val answered = client.catalogueRadio(seeds.filterNot { PhoneFiles.isPhoneFile(it.id) }.take(RADIO_SEEDS).map { it.id }, heard, RADIO_LENGTH)
+        val fresh = answered.filter { it.id !in heard }.distinctBy { it.id }
+        val named = fresh.mapTo(HashSet()) { it.id }
+        val byId = tracks.value.filter { it.id in named }.associateBy { it.id }
+        return if (fresh.isEmpty()) emptyList() else listOf(first) + fresh.map { byId[it.id] ?: it }
+    }
+
+    /**
      * Songs to go on with once [queue] runs out: like its last few, none it
      * holds. A catalogue picks them from all its last few, as its own apps do;
      * another server goes on from the last one. Library rows stand in for the
@@ -932,7 +948,8 @@ class LibraryRepository(
         if (current) artistIds?.get(name)?.let { return it }
         val fresh = client.getArtistIndex().associate { it.name to it.id }
         if (current && fresh.isNotEmpty()) artistIds = fresh
-        return fresh[name]
+        // A catalogue's artist needn't be in the library to be followed: its page knows them.
+        return fresh[name] ?: (client as? CatalogueServer)?.catalogueArtistId(name)
     }
 
     suspend fun setAlbumLiked(album: Album, liked: Boolean) {

@@ -370,35 +370,60 @@ class QobuzClient(
     }
 
     override suspend fun catalogueArtist(id: String): CatalogueProfile = coroutineScope {
-        val similar = async { similarArtists(id) }
+        val similar = async { similarArtists(id, SIMILAR_ARTISTS) }
+        val awarded = async { awardedReleases(id) }
         val page = serverJson.decodeFromString<QobuzArtistPage>(
             api.get("artist/page", listOf("artist_id" to id, "sort" to "relevant")),
         )
-        // A section artist/page cut short is read whole from the release list, newest first.
-        val whole = page.releases.filter { it.hasMore && it.type in RELEASE_SECTIONS }.associate { section ->
-            section.type to runCatching {
-                serverJson.decodeFromString<QobuzReleaseList>(
-                    api.get(
-                        "artist/getReleasesList",
-                        listOf(
-                            "artist_id" to id,
-                            "release_type" to section.type,
-                            "offset" to "0",
-                            "limit" to "$RELEASES_PAGE",
-                            "sort" to "release_date",
-                            "order" to "desc",
-                        ),
-                    ),
-                ).items
-            }.getOrDefault(emptyList())
+        page.toPage(similar.await(), awarded.await()).also { profile ->
+            // Followed from this page by name, as the library follows: this one, not another of the name.
+            if (profile.name.isNotBlank()) artistIds[profile.name] = id
+            Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty() + listOfNotNull(profile.latest))
         }
-        page.toPage(whole, similar.await()).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+    }
+
+    override suspend fun catalogueReleases(artistId: String, key: String): List<Album> {
+        val all = ArrayList<QobuzPageAlbum>()
+        do {
+            val page = releaseList(artistId, key, offset = all.size, limit = RELEASES_PAGE)
+            all += page.items
+        } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
+        return QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
+    }
+
+    override suspend fun catalogueSimilarArtists(artistId: String): List<CatalogueArtist> =
+        similarArtists(artistId, SIMILAR_ARTISTS_ALL)
+
+    /** One page of an artist's releases of one type, newest first. */
+    private suspend fun releaseList(artistId: String, type: String, offset: Int, limit: Int): QobuzReleaseList =
+        serverJson.decodeFromString<QobuzReleaseList>(
+            api.get(
+                "artist/getReleasesList",
+                listOf(
+                    "artist_id" to artistId,
+                    "release_type" to type,
+                    "offset" to "$offset",
+                    "limit" to "$limit",
+                    "sort" to "release_date",
+                    "order" to "desc",
+                ),
+            ),
+        )
+
+    /** The critics' picks among [artistId]'s releases, for their page; none when Qobuz won't say. */
+    private suspend fun awardedReleases(artistId: String): List<QobuzPageAlbum> = try {
+        releaseList(artistId, AWARDED_RELEASES, offset = 0, limit = AWARDED_SHOWN).items
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("AmpSync", "Qobuz critics' picks not read: ${e.logName()}")
+        emptyList()
     }
 
     /** The artists Qobuz pairs with [id]'s, as its apps list them under an artist; none when it won't say. */
-    private suspend fun similarArtists(id: String): List<CatalogueArtist> = try {
+    private suspend fun similarArtists(id: String, limit: Int): List<CatalogueArtist> = try {
         serverJson.decodeFromString<QobuzSimilarArtists>(
-            api.get("artist/getSimilarArtists", listOf("artist_id" to id, "limit" to "$SIMILAR_ARTISTS", "offset" to "0")),
+            api.get("artist/getSimilarArtists", listOf("artist_id" to id, "limit" to "$limit", "offset" to "0")),
         ).artists?.items.orEmpty()
             .filter { it.id != 0L && !it.name.isNullOrBlank() }
             .map { it.toCatalogueArtist() }
@@ -611,6 +636,13 @@ class QobuzClient(
         private const val LIST_PAGE = 500
         private const val PLAYLIST_ADD_MAX = 200
         private const val SIMILAR_ARTISTS = 10
+        private const val SIMILAR_ARTISTS_ALL = 50
+
+        /** An artist's releases of one type, at most: five pages. */
+        private const val RELEASES_MAX = 500
+
+        /** As many critics' picks as their row on the page shows before See All. */
+        private const val AWARDED_SHOWN = 20
 
         /** The most songs a radio request names as heard: the latest of them. */
         private const val RADIO_EXCLUDED = 200

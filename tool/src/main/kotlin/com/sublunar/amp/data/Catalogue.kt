@@ -64,9 +64,19 @@ class CatalogueProfile(
     val sections: List<CatalogueSection>,
     /** Artists like this one, as the catalogue pairs them: an artist's page alone has them. */
     val similar: List<CatalogueArtist> = emptyList(),
+    /** An artist's photo. */
+    val imageId: String? = null,
+    /** An artist's newest release, and the day it came out, as yyyy-MM-dd. */
+    val latest: Album? = null,
+    val latestDate: String? = null,
+    /** The critics' picks among an artist's releases, apart from [sections]. */
+    val awarded: CatalogueSection? = null,
+    /** The catalogue's own playlists of an artist. */
+    val playlists: List<Playlist> = emptyList(),
 )
 
-class CatalogueSection(val title: String, val albums: List<Album>)
+/** [key] names the section to the catalogue, to read it whole: see [CatalogueServer.catalogueReleases]. */
+class CatalogueSection(val title: String, val albums: List<Album>, val key: String? = null)
 
 /**
  * The account's library as the catalogue's own apps list it, each list newest
@@ -92,6 +102,12 @@ interface CatalogueServer {
     suspend fun catalogueAlbum(id: String): Album?
 
     suspend fun catalogueArtist(id: String): CatalogueProfile
+
+    /** All of an artist's releases in one of their page's sections, by its key, newest first. */
+    suspend fun catalogueReleases(artistId: String, key: String): List<Album> = emptyList()
+
+    /** As many of the artists paired with [artistId]'s as the catalogue lists. */
+    suspend fun catalogueSimilarArtists(artistId: String): List<CatalogueArtist> = emptyList()
 
     suspend fun catalogueLabel(id: String): CatalogueProfile
 
