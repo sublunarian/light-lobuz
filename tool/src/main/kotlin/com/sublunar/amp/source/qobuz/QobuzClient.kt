@@ -3,6 +3,7 @@ package com.sublunar.amp.source.qobuz
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
 import com.sublunar.amp.data.Catalogue
+import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLibrary
@@ -362,7 +363,8 @@ class QobuzClient(
         return album.toAlbum(liked = false).also { Catalogue.keep(listOf(it)) }
     }
 
-    override suspend fun catalogueArtist(id: String): CatalogueProfile {
+    override suspend fun catalogueArtist(id: String): CatalogueProfile = coroutineScope {
+        val similar = async { similarArtists(id) }
         val page = serverJson.decodeFromString<QobuzArtistPage>(
             api.get("artist/page", listOf("artist_id" to id, "sort" to "relevant")),
         )
@@ -384,7 +386,21 @@ class QobuzClient(
                 ).items
             }.getOrDefault(emptyList())
         }
-        return page.toPage(whole).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+        page.toPage(whole, similar.await()).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+    }
+
+    /** The artists Qobuz pairs with [id]'s, as its apps list them under an artist; none when it won't say. */
+    private suspend fun similarArtists(id: String): List<CatalogueArtist> = try {
+        serverJson.decodeFromString<QobuzSimilarArtists>(
+            api.get("artist/getSimilarArtists", listOf("artist_id" to id, "limit" to "$SIMILAR_ARTISTS", "offset" to "0")),
+        ).artists?.items.orEmpty()
+            .filter { it.id != 0L && !it.name.isNullOrBlank() }
+            .map { it.toCatalogueArtist() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("AmpSync", "Qobuz similar artists not read: ${e.logName()}")
+        emptyList()
     }
 
     /**
@@ -588,6 +604,8 @@ class QobuzClient(
         private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
         private const val PLAYLIST_ADD_MAX = 200
+        private const val SIMILAR_ARTISTS = 10
+
         /** The most songs a radio request names as heard: the latest of them. */
         private const val RADIO_EXCLUDED = 200
         private const val FAVORITES_FRESH_MS = 60_000L

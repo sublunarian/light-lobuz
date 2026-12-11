@@ -211,7 +211,7 @@ private fun QobuzPageTrack.toTrack(): Track {
  * The page, with [whole] standing in for each section artist/page cut short:
  * that section read in full from the artist's release list.
  */
-internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>): CatalogueProfile {
+internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>, similar: List<CatalogueArtist>): CatalogueProfile {
     val sections = releases.mapNotNull { section ->
         val title = RELEASE_SECTIONS[section.type] ?: return@mapNotNull null
         val albums = (whole[section.type]?.takeIf { it.isNotEmpty() } ?: section.items)
@@ -224,6 +224,7 @@ internal fun QobuzArtistPage.toPage(whole: Map<String, List<QobuzPageAlbum>>): C
         name = name?.display.orEmpty(),
         topTracks = topTracks.filter { it.rights?.let { r -> r.streamable || r.sampleable } != false }.map { it.toTrack() },
         sections = sections,
+        similar = similar,
     )
 }
 

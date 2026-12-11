@@ -58,7 +58,13 @@ class CataloguePage(val hits: List<CatalogueHit>, val next: Int?)
  * An artist's or a label's page: their most played tracks, then their releases
  * in the catalogue's own sections.
  */
-class CatalogueProfile(val name: String, val topTracks: List<Track>, val sections: List<CatalogueSection>)
+class CatalogueProfile(
+    val name: String,
+    val topTracks: List<Track>,
+    val sections: List<CatalogueSection>,
+    /** Artists like this one, as the catalogue pairs them: an artist's page alone has them. */
+    val similar: List<CatalogueArtist> = emptyList(),
+)
 
 class CatalogueSection(val title: String, val albums: List<Album>)
 

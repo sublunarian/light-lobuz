@@ -16,6 +16,7 @@ import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.ui.components.AppHeader
+import com.sublunar.amp.ui.components.ArtistRow
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.EmptyState
@@ -40,7 +41,8 @@ fun SimpleLightScreen<*>.openCatalogueLabel(id: String, name: String) =
 
 /**
  * An artist or a label as the catalogue has them, by id: their top tracks,
- * then every release in the catalogue's own sections. The library's artist
+ * then every release in the catalogue's own sections, then, for an artist,
+ * the artists the catalogue pairs with them. The library's artist
  * pages are built from the library's songs by name, so they can't show what
  * isn't in it.
  */
@@ -80,7 +82,7 @@ class CatalogueProfileScreen(
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
-                shown.topTracks.isEmpty() && shown.sections.isEmpty() -> EmptyState("Nothing to play")
+                shown.topTracks.isEmpty() && shown.sections.isEmpty() && shown.similar.isEmpty() -> EmptyState("Nothing to play")
                 else -> ScrollableList(state = listState) {
                     if (shown.topTracks.isNotEmpty()) {
                         item(key = "top") { Heading("Top Tracks", first = true) }
@@ -107,6 +109,18 @@ class CatalogueProfileScreen(
                                 fallback = AppIcons.Album,
                                 liked = favoriteRule.of(album),
                                 onClick = { openAlbum(album.id, Parent.Here) },
+                            )
+                        }
+                    }
+                    if (shown.similar.isNotEmpty()) {
+                        item(key = "similar") {
+                            Heading("Similar Artists", first = shown.topTracks.isEmpty() && shown.sections.isEmpty())
+                        }
+                        itemsIndexed(shown.similar, key = { _, artist -> "similar-${artist.id}" }) { _, artist ->
+                            ArtistRow(
+                                name = artist.name,
+                                imageId = artist.imageId,
+                                onClick = { openCatalogueArtist(artist.id, artist.name) },
                             )
                         }
                     }

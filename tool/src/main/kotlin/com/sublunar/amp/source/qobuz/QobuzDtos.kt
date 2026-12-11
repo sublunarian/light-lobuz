@@ -108,6 +108,10 @@ internal data class QobuzPlaylist(
     @SerialName("is_collaborative") val isCollaborative: Boolean = false,
 )
 
+/** What artist/getSimilarArtists answers. */
+@Serializable
+internal data class QobuzSimilarArtists(val artists: QobuzPage<QobuzArtist>? = null)
+
 /** What dynamic/suggest answers: songs to follow the ones it was given. */
 @Serializable
 internal data class QobuzSuggestions(val tracks: QobuzPage<QobuzTrack>? = null)
