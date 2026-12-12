@@ -1,6 +1,6 @@
 package com.sublunar.amp
 
-import com.sublunar.ampqobuz.BuildConfig
+import com.sublunar.lobuz.BuildConfig
 import com.sublunar.amp.data.ToolManagerFolders
 import com.sublunar.amp.art.ArtworkLoader
 import com.sublunar.amp.art.ArtworkNeed

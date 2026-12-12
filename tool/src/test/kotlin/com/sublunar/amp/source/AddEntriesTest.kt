@@ -8,7 +8,7 @@ import kotlin.test.assertIs
 
 /**
  * The ways to add a source, as Add Source and the first-run screen both show
- * them. AmpQobuz offers Qobuz alone: the other kinds stay known, so code
+ * them. Lobuz offers Qobuz alone: the other kinds stay known, so code
  * shared with Amp keeps working, but none of them can be added.
  */
 class AddEntriesTest {

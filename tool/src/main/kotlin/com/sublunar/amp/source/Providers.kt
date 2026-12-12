@@ -21,7 +21,7 @@ object Providers {
     private val byKind = all.associateBy { it.kind }
 
     /**
-     * AmpQobuz offers Qobuz alone. The other kinds stay known, so the code
+     * Lobuz offers Qobuz alone. The other kinds stay known, so the code
      * shared with Amp keeps working, but none of them can be added.
      */
     private val addOrder: List<SourceProvider> = listOf(QobuzProvider)
