@@ -303,7 +303,7 @@ private fun ShelfHeading(text: String, first: Boolean = false, onSeeAll: (() -> 
 /**
  * Items side by side, [across] of them filling the screen's width, out under
  * the scroll bar's lane to its edge, the rest a slide away. [artless], each
- * is set off from the next by a hairline, with no covers to do it.
+ * is set off by hairlines either side, with no covers to do it.
  */
 @Composable
 private fun <T> Shelf(
@@ -317,17 +317,25 @@ private fun <T> Shelf(
         val gap = px(SHELF_GAP_PX)
         val cell = shelfCell(maxWidth, across, gap)
         val hairline = with(LocalDensity.current) { 1.toDp() }
+        val half = (gap - hairline) / 2
+        val line = @Composable { Box(Modifier.width(hairline).height(cell).background(LightThemeTokens.colors.contentSecondary)) }
         LazyRow {
             itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
                 Row {
-                    if (index > 0 && artless) {
-                        Spacer(Modifier.width((gap - hairline) / 2))
-                        Box(Modifier.width(hairline).height(cell).background(LightThemeTokens.colors.contentSecondary))
-                        Spacer(Modifier.width((gap - hairline) / 2))
-                    } else if (index > 0) {
-                        Spacer(Modifier.width(gap))
+                    if (artless) {
+                        // A hairline before the first, between each two, and after the last.
+                        if (index == 0) {
+                            line()
+                            Spacer(Modifier.width(half))
+                        }
+                        Column(Modifier.width(cell)) { tile(item, cell) }
+                        Spacer(Modifier.width(half))
+                        line()
+                        if (index < items.lastIndex) Spacer(Modifier.width(half))
+                    } else {
+                        if (index > 0) Spacer(Modifier.width(gap))
+                        Column(Modifier.width(cell)) { tile(item, cell) }
                     }
-                    Column(Modifier.width(cell)) { tile(item, cell) }
                 }
             }
         }
