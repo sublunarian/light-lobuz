@@ -20,12 +20,12 @@ class SettingsStateTest {
         val settings = MemoryDataStore(
             preferencesOf(
                 booleanPreferencesKey("pref.latinLyrics") to true,
-                stringPreferencesKey("pref.artworkMode") to "SMALL",
+                stringPreferencesKey("pref.artworkMode") to "NONE",
                 stringPreferencesKey("pref.dataMode") to "WIFI_ONLY",
             ),
         ).settings()
         assertEquals(true, settings.latinLyrics.value)
-        assertEquals(ArtworkMode.SMALL, settings.artwork.value)
+        assertEquals(ArtworkMode.NONE, settings.artwork.value)
         assertEquals(DataMode.WIFI_ONLY, settings.dataMode.value)
     }
 

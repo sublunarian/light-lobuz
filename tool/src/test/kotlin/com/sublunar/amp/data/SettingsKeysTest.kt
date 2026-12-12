@@ -84,9 +84,8 @@ class SettingsKeysTest {
         settings.albumGrid.set(true)
         settings.artistAlbumGrid.set(true)
         settings.hideArtistImages.set(false)
-        settings.rowMark.set(RowMark.LIKED)
         settings.artwork.set(ArtworkMode.NONE)
-        settings.homeLayout.set(HomeLayout.DEFAULT.toggled(HomeCategory.GENRES).moved(HomeCategory.GENRES, 0))
+        settings.homeLayout.set(HomeLayout.DEFAULT.toggled(HomeCategory.GENRES).moved(HomeCategory.PURCHASED, 0))
         settings.radioAfterQueue.set(false)
         assertEquals(
             mapOf(
@@ -96,10 +95,9 @@ class SettingsKeysTest {
                 "pref.albumGrid" to true,
                 "pref.artistAlbumGrid" to true,
                 "pref.hideArtistImages" to false,
-                "pref.rowMark" to "LIKED",
                 "pref.artworkMode" to "NONE",
                 "pref.homeCategories" to
-                    "GENRES,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,DOWNLOADED",
+                    "PURCHASED,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,DOWNLOADED,-GENRES",
                 "pref.radioAfterQueue" to false,
             ),
             store.all(),

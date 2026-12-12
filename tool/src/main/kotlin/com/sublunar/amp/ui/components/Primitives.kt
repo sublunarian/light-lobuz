@@ -47,6 +47,7 @@ object AppIcons {
 
     /** Artists and labels followed, on a catalogue's library home. */
     val Following = HowToRegSymbol
+    val Purchased = ShoppingBagSymbol
 
     /** Everything in a catalogue's library, newest first, on its library home. */
     val Recent = HistorySymbol

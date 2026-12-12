@@ -105,10 +105,6 @@ class AlbumDetailScreen(
         leaves.Watch(present = album != null) { goBack() }
         val current by App.playback.currentTrack.collectAsState()
         val artworkHidden by App.hideAlbumPageArtwork.collectAsState()
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        // Likes changed since the songs were read: see LibraryRepository.songLikes.
-        val songLikes by App.library.songLikes.collectAsState()
-        val favoriteRule by App.library.favoriteRule.collectAsState()
 
         var whole by remember(albumId) { mutableStateOf<List<Track>?>(null) }
         val onPhone = downloadedIdsIf(downloaded)
@@ -198,6 +194,7 @@ class AlbumDetailScreen(
                     val numberColumn = rememberNumberColumn(numbers)
                     // A record on more than one disc lists each under its own heading.
                     val discs = remember(list) { list.mapNotNull { it.discNumber }.distinct() }
+                    val headed = discs.size > 1 || works.any { it.work != null }
                     // The bar only while the page moves, as the album grid's.
                     ScrollableList(
                         state = listState,
@@ -267,9 +264,8 @@ class AlbumDetailScreen(
                                 selected = if (selection.active) track.id in selection.selected else null,
                                 coverArtId = track.coverArtId,
                                 numberColumn = numberColumn,
-                                markLead = true,
-                                downloaded = track.id in downloadedIds,
-                                liked = (songLikes[track.id] ?: track.liked) || favoriteRule.rated(track.rating),
+                                // Each disc or work its own list under its heading.
+                                indented = headed,
                                 onClick = {
                                     if (selection.active) {
                                         selection.toggle(track.id)

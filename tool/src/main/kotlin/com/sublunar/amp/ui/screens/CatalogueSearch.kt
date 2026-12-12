@@ -139,7 +139,6 @@ internal fun SimpleLightScreen<*>.CatalogueResultsView(query: String, typing: Bo
         CatalogueResults.show(query, filter, if (typing) TYPING_PAUSE_MS else 0)
     }
     val state by CatalogueResults.state.collectAsState()
-    val favoriteRule by App.library.favoriteRule.collectAsState()
     val listState = rememberListAnchor("catalogue-search")
     // Each new answer from the top; the same one, come back to from a page it opened, keeps its place.
     LaunchedEffect(state.query, state.filter, state.current) {
@@ -181,7 +180,7 @@ internal fun SimpleLightScreen<*>.CatalogueResultsView(query: String, typing: Bo
                     ) {
                         items(hits, key = { it.key }) { hit ->
                             // In the mixed top results, each row says what it is.
-                            CatalogueHitRow(hit, kind = state.filter == CatalogueFilter.TOP, favoriteRule, Modifier.padding(end = lane)) {
+                            CatalogueHitRow(hit, kind = state.filter == CatalogueFilter.TOP, modifier = Modifier.padding(end = lane)) {
                                 // A song found is a search finished, as in the library's search.
                                 LibraryNav.closeSearch()
                                 playFromRow(listOf(it), 0)
@@ -204,7 +203,6 @@ internal fun SimpleLightScreen<*>.CatalogueResultsView(query: String, typing: Bo
 internal fun SimpleLightScreen<*>.CatalogueHitRow(
     hit: CatalogueHit,
     kind: Boolean,
-    favoriteRule: FavoriteRule,
     modifier: Modifier = Modifier,
     /** Where an artist opens, when not their catalogue page. */
     onArtist: ((CatalogueArtist) -> Unit)? = null,
@@ -234,7 +232,6 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             ).joinToString(" · "),
             coverArtId = hit.album.coverArtId,
             fallback = AppIcons.Album,
-            liked = favoriteRule.of(hit.album),
             modifier = modifier,
             onClick = { openAlbum(hit.album.id, Parent.artist(hit.album.artist)) },
         )
@@ -242,7 +239,6 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             title = hit.track.title,
             subtitle = listOfNotNull("Track".takeIf { kind }, hit.track.artist).joinToString(" · "),
             coverArtId = hit.track.coverArtId,
-            liked = favoriteRule.of(hit.track),
             modifier = modifier,
             onClick = { onTrack(hit.track) },
             onLongClick = { go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },

@@ -120,6 +120,9 @@ interface CatalogueServer {
     /** All of the library in one list, newest first: what was added and followed, and the playlists. */
     suspend fun catalogueRecent(): List<CatalogueHit>
 
+    /** What the account bought, releases and tracks together, newest first. */
+    suspend fun cataloguePurchases(): List<CatalogueHit> = emptyList()
+
     /**
      * Up to [limit] songs to follow [seeds], the last few heard, as the
      * catalogue's own apps go on when a queue runs out; none of [exclude].

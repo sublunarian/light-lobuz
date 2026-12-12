@@ -62,6 +62,9 @@ private fun symbol(name: String, path: String, inset: Float = 0f): ImageVector =
 /** Material Symbols' sensors, at weight 300: a radio, as Qobuz's own apps draw one. */
 val SensorsSymbol: ImageVector by lazy { symbol960("SensorsSymbol", SENSORS_PATH, inset = 60f) }
 
+/** Material Symbols' `shopping_bag` at weight 300: for Purchased. */
+val ShoppingBagSymbol: ImageVector by lazy { symbol960("ShoppingBagSymbol", SHOPPING_BAG_PATH, inset = 60f) }
+
 /** A path on the grid Google serves Symbols on now: 960 units (40 to the old 24's one), y from -960 to 0. */
 private fun symbol960(name: String, path: String, inset: Float = 0f): ImageVector =
     ImageVector.Builder(
@@ -144,3 +147,13 @@ private const val SENSORS_PATH =
         "Q700-526.38 700-480q0 45.77-17.27 85.61-17.27 39.85-46.96 70.16Zm113 113L706-254q44-44 69-102t25" +
         "-124q0-66.62-25-124.62T706-706l42.77-42.77q51.69 51.69 81.46 120.54Q860-559.38 860-480q0 78.77-2" +
         "9.77 147.61-29.77 68.85-81.46 121.16Z"
+
+private const val SHOPPING_BAG_PATH =
+    "M252.31-100Q222-100 201-121q-21-21-21-51.31v-455.38Q180-658 201-679q21-21 51.31-21H330v-10q0-62." +
+        "15 43.92-106.08Q417.85-860 480-860t106.08 43.92Q630-772.15 630-710v10h77.69Q738-700 759-679q21 2" +
+        "1 21 51.31v455.38Q780-142 759-121q-21 21-51.31 21H252.31Zm0-60h455.38q4.62 0 8.46-3.85 3.85-3.84" +
+        " 3.85-8.46v-455.38q0-4.62-3.85-8.46-3.84-3.85-8.46-3.85H630v90q0 12.77-8.62 21.38Q612.77-520 600" +
+        "-520t-21.38-8.62Q570-537.23 570-550v-90H390v90q0 12.77-8.62 21.38Q372.77-520 360-520t-21.38-8.62" +
+        "Q330-537.23 330-550v-90h-77.69q-4.62 0-8.46 3.85-3.85 3.84-3.85 8.46v455.38q0 4.62 3.85 8.46 3.8" +
+        "4 3.85 8.46 3.85ZM390-700h180v-10q0-37.61-26.19-63.81Q517.62-800 480-800q-37.62 0-63.81 26.19Q39" +
+        "0-747.61 390-710v10ZM240-160v-480 480Z"

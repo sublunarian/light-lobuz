@@ -2,7 +2,6 @@ package com.sublunar.amp.ui.screens
 
 import androidx.compose.runtime.getValue
 import com.sublunar.amp.data.Holdings
-import com.sublunar.amp.data.RowMark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -55,7 +53,6 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtistRow
 import com.sublunar.amp.ui.components.HeaderAction
-import com.sublunar.amp.ui.components.LIST_LEAD_PX
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sublunar.amp.ui.components.ROW_ACTION_ICON_PX
 import com.sublunar.amp.ui.components.ROW_GAP_PX
@@ -162,11 +159,9 @@ internal fun SimpleLightScreen<*>.TabContent(tab: LibraryTab, header: Boolean = 
 private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     val liked = likedOnly(tab)
     val title = tabTitle(tab, liked)
-    // Ratings decide favorites, and the marks beside a list's rows.
-    val sources = App.settings.sources.state.collectAsState().value
-    val marksFavorites = App.settings.rowMark.state.collectAsState().value.among(sources) == RowMark.LIKED
-    LaunchedEffect(tab, liked, marksFavorites) {
-        if (liked || (marksFavorites && tab != LibraryTab.PLAYLISTS)) App.library.refreshFavoriteRatings()
+    // Ratings decide favorites.
+    LaunchedEffect(tab, liked) {
+        if (liked) App.library.refreshFavoriteRatings()
     }
     // A filter shows as a second line, the title's own staying as it was.
     val filters = tabFilterLine(tab)
@@ -310,7 +305,6 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
     val letters = view.letters
     val downloaded = view.narrowing.downloaded
     val reversed by App.settings.albumSortReversed.state.collectAsState()
-    val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
     val notices = libraryNotices(sorted.isEmpty())
     val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
     // Nothing to pick from in an empty list.
@@ -358,8 +352,6 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                         subtitle = album.artist,
                         coverArtId = album.coverArtId,
                         fallback = AppIcons.Album,
-                        downloaded = album.id in downloadedAlbums,
-                        liked = App.library.favoriteRule.collectAsState().value.of(album),
                         onClick = { openAlbum(album.id, Parent.Here, downloaded) },
                         onLongClick = { go { AlbumActionsScreen(it, album.id, downloaded = downloaded) } },
                         tall = true,
@@ -447,7 +439,6 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
     val rows = rememberLatest(sorted)
     val letters = view.letters
     val reversed by App.settings.songSortReversed.state.collectAsState()
-    val downloadedIds by App.library.downloadedTrackIds.collectAsState()
     val selection = rememberSelection("songs")
     val notices = libraryNotices(sorted.isEmpty())
     val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
@@ -485,8 +476,6 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
                     title = track.title,
                     subtitle = track.artist,
                     coverArtId = track.coverArtId,
-                    downloaded = track.id in downloadedIds,
-                    liked = App.library.favoriteRule.collectAsState().value.of(track),
                     selected = if (selection.active) track.id in selection.selected else null,
                     onClick = {
                         if (selection.active) {
@@ -515,7 +504,6 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
     val reversed by App.settings.artistSortReversed.state.collectAsState()
     val downloaded = view.narrowing.downloaded
     val credit = App.settings.artistSort.state.collectAsState().value.credit
-    val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
     // One request for the server's own artist records, which is where their
     // pictures are: the library's artists come from track tags and have none.
     // Skipped while the pictures are switched off.
@@ -537,8 +525,6 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
                 val artist = rows[i] ?: return@items
                 ArtistRow(
                     name = artist.name,
-                    downloaded = artist.name in downloadedArtists,
-                    liked = App.library.favoriteRule.collectAsState().value.of(artist),
                     imageId = artist.imageId,
                     onClick = { openArtist(artist.name, Parent.Here, credit, downloaded) },
                     onLongClick = { go { ArtistActionsScreen(it, artist.name, credit, downloaded) } },
@@ -587,7 +573,6 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
                     subtitle = "",
                     coverArtId = playlist.coverArtId,
                     fallback = AppIcons.QueueMusic,
-                    downloaded = playlist.id in downloadedPlaylists,
                     onClick = { go { PlaylistDetailScreen(it, playlist.id, playlist.name, fromDownloads = view.narrowing.downloaded) } },
                     onLongClick = { go { PlaylistActionsScreen(it, playlist.id, playlist.name, downloaded = view.narrowing.downloaded) } },
                 )
@@ -622,6 +607,10 @@ private fun SimpleLightScreen<*>.LibraryIndex() {
                 IndexPage.Kind.HOME -> homeLines(page)
                 IndexPage.Kind.FAVORITES -> favoriteLines(page)
                 IndexPage.Kind.GENRES -> genreLines(page)
+            }
+            if (lines.isEmpty() && page.downloaded) {
+                EmptyState("Nothing downloaded yet.\nHold a song, album or artist and choose Download.")
+                return@BoxWithConstraints
             }
             val anchor = "index:${page.kind.name.lowercase()}:${page.downloaded}"
             val rows: LazyListScope.() -> Unit = {
@@ -729,8 +718,9 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.ARTISTS, HomeCategory.ALBUMS, HomeCategory.SONGS -> !downloaded || holdings.downloads
             HomeCategory.GENRES -> (if (downloaded) holdings.downloadedGenres else holdings.genres).isNotEmpty()
             HomeCategory.FAVORITES -> if (catalogue) !downloaded else liked.isNotEmpty()
-            HomeCategory.RECENT, HomeCategory.FOLLOWING -> catalogue && !downloaded
-            HomeCategory.DOWNLOADED -> !downloaded && holdings.downloads
+            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED -> catalogue && !downloaded
+            // A catalogue's library home has it from the start, as Qobuz's has: its page says how to fill it.
+            HomeCategory.DOWNLOADED -> !downloaded && (holdings.downloads || catalogue)
         }
         if (!available) return@mapNotNull null
         // Only one kind liked: still Favorites here, but straight to that list rather
@@ -741,7 +731,8 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
                 openNarrowed(tab, page, App.Narrowing(liked = true, downloaded = downloaded))
             }
         }
-        val open: () -> Unit = if (catalogue && category in CATALOGUE_LISTS) {
+        // Under Downloaded, the library's own lists, narrowed to what is on the phone.
+        val open: () -> Unit = if (catalogue && !downloaded && category in CATALOGUE_LISTS) {
             { go { CatalogueLibraryScreen(it, category) } }
         } else when (category) {
             HomeCategory.PLAYLISTS -> ({ openNarrowed(LibraryTab.PLAYLISTS, page, App.Narrowing(downloaded = downloaded)) })
@@ -751,7 +742,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.GENRES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.GENRES, downloaded)) })
             HomeCategory.FAVORITES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.FAVORITES, downloaded)) })
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
-            HomeCategory.RECENT, HomeCategory.FOLLOWING -> ({})
+            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED -> ({})
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
         IndexEntry(
@@ -812,6 +803,7 @@ private val CATALOGUE_LISTS = setOf(
     HomeCategory.ARTISTS,
     HomeCategory.FAVORITES,
     HomeCategory.FOLLOWING,
+    HomeCategory.PURCHASED,
 )
 
 /**
@@ -863,6 +855,7 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.FAVORITES -> AppIcons.Favorite
     HomeCategory.FOLLOWING -> AppIcons.Following
     HomeCategory.RECENT -> AppIcons.Recent
+    HomeCategory.PURCHASED -> AppIcons.Purchased
     HomeCategory.DOWNLOADED -> download
 }
 
@@ -880,7 +873,8 @@ private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
     HomeCategory.ARTISTS -> LibraryTab.ARTISTS
     HomeCategory.ALBUMS -> LibraryTab.ALBUMS
     HomeCategory.SONGS -> LibraryTab.SONGS
-    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.DOWNLOADED -> null
+    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.DOWNLOADED,
+    HomeCategory.PURCHASED -> null
 }
 
 /**
@@ -912,9 +906,8 @@ private fun IndexLine(
         modifier = Modifier
             .fillMaxWidth()
             .height(pitch)
-            .rowClickable(onClick = onClick, onLongClick = onLongClick)
-            // The glyph where every library list's content starts, 72px from the screen's edge.
-            .padding(start = px(LIST_LEAD_PX)),
+            // The glyph where every library list's content starts, at the list's edge.
+            .rowClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

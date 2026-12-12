@@ -4,7 +4,6 @@ import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ROW_TYPE
 import com.sublunar.amp.ui.pxSp
 import com.sublunar.amp.data.FavoriteRating
-import com.sublunar.amp.data.RowMark
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +81,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
 
     @Composable
     override fun Content() {
-        val rowMark by App.settings.rowMark.state.collectAsState()
         val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
         val radioAfterQueue by App.settings.radioAfterQueue.state.collectAsState()
@@ -90,13 +88,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                // A choice only where something can be downloaded: elsewhere
-                // (the phone's own music) the mark is favorites.
-                if (sources.any { it.supportsDownloads }) {
-                    item {
-                        TextRow(title = "Indicator Icon", value = rowMark.label) { go { RowMarkScreen(it) } }
-                    }
-                }
                 if (sources.any { it.supportsRatings }) {
                     item {
                         TextRow(title = "Favorites", value = favoriteRating.label(favoriteLikes(sources))) {
@@ -107,28 +98,9 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
                 if (sources.any { it.supportsRadio }) {
                     item {
-                        ToggleRow("Radio After Queue Ends", radioAfterQueue) {
+                        ToggleRow("Autoplay", radioAfterQueue, subtitle = "Radio when the queue ends") {
                             App.scope.launch { App.settings.radioAfterQueue.set(!radioAfterQueue) }
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** What the margin before a list's rows marks — see [AppSettings.rowMark]. */
-class RowMarkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
-
-    @Composable
-    override fun Content() {
-        val current by App.settings.rowMark.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Indicator Icon", headingRows = true) {
-            ScrollableList {
-                items(RowMark.entries.toList()) { mark ->
-                    TextRow(title = mark.label, checked = mark == current) {
-                        App.scope.launch { App.settings.rowMark.set(mark) }
-                        goBack()
                     }
                 }
             }

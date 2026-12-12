@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,19 +39,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sublunar.amp.data.RowMark
 import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.ui.CANVAS_W_PX
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
-import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
 
 @Composable
@@ -124,8 +121,8 @@ fun SelectionArtwork(coverArtId: String?, selected: Boolean) {
 
 /**
  * A list row in the Light music app's proportions: title at [ROW_TITLE_PX], a dimmer
- * subtitle at [ROW_SUB_PX] under it, on the [ROW_H_PX] pitch, the download mark
- * in the margin before it.
+ * subtitle at [ROW_SUB_PX] under it, on the [ROW_H_PX] pitch, from the list's edge
+ * (set in under a heading where it has no cover — see [rowLeadPx]).
  */
 @Composable
 fun TrackRow(
@@ -136,9 +133,6 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     fallback: ImageVector = AppIcons.MusicNote,
     onLongClick: (() -> Unit)? = null,
-    /** A downloaded song or a complete album. */
-    downloaded: Boolean = false,
-    liked: Boolean = false,
     /** Selection state, or null when the list isn't in multi-select mode. */
     selected: Boolean? = null,
     /** At the row's end, such as a drag handle. */
@@ -147,10 +141,8 @@ fun TrackRow(
     coverSource: String? = null,
     /** An album list's row: five to the page rather than six, the cover grown with the row. */
     tall: Boolean = false,
-    /** A rank (an artist's popular songs), in the download mark's place, centred in the 72px margin. */
+    /** A rank (an artist's popular songs) before the title, the row set in after it — Popular's preview on an artist's page. */
     number: Int? = null,
-    /** The [number] on the list's 72px line instead, the row set in after it — Popular's preview on an artist's page. */
-    numberOnLine: Boolean = false,
     /** A one-line row's height where the list sets its own, else the lists' usual. */
     oneLinePx: Int? = null,
     /** Room for a line under the title though [subtitle] is blank, so the row keeps a two-line row's height and the title its place. */
@@ -169,20 +161,10 @@ fun TrackRow(
             .rowClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Without artwork the mark sits on the title's line, half the subtitle's line above the middle.
-        val noArt = artworkHidden && selected == null
         if (number != null && selected == null) {
-            if (numberOnLine) NumberOnLine(number, type, besideSubtitle = underTitle) else NumberLead(number, type)
+            NumberOnLine(number, type, besideSubtitle = underTitle)
         } else {
-            RowLead(
-                downloaded,
-                liked,
-                inkDropPx = when {
-                    !noArt -> null
-                    underTitle -> MARK_INK_DROP_PX - type.subLinePx / 2
-                    else -> TITLE_ONLY_INK_DROP_PX
-                },
-            )
+            Spacer(Modifier.width(px(rowLeadPx(pictured = !artworkHidden || selected != null))))
         }
         if (selected != null) {
             SelectionArtwork(coverArtId, selected)
@@ -203,25 +185,6 @@ fun TrackRow(
             else if (keepSubtitleLine) Spacer(Modifier.height(px(type.subLinePx)))
         }
         trailing?.invoke()
-    }
-}
-
-/** The row's mark, as [AppSettings.rowMark] chooses: a heart where [liked], Light's arrow where [downloaded]. */
-@Composable
-private fun RowMarkGlyph(downloaded: Boolean, liked: Boolean, modifier: Modifier = Modifier) {
-    val sources by App.settings.sources.state.collectAsState()
-    when (App.settings.rowMark.state.collectAsState().value.among(sources)) {
-        // Light's own arrow (as the stock Podcasts tool marks a download), white
-        // as the row's own text.
-        RowMark.DOWNLOADED -> if (downloaded) {
-            Icon(
-                painterResource(LightIcons.DOWNLOADED_ARROW.drawableResource),
-                contentDescription = null,
-                tint = LightThemeTokens.colors.content,
-                modifier = modifier.size(px(DOWNLOAD_MARK_PX)),
-            )
-        }
-        RowMark.LIKED -> if (liked) AppIcon(AppIcons.LikedMark, size = px(DOWNLOAD_MARK_PX), modifier = modifier)
     }
 }
 
@@ -312,15 +275,6 @@ internal const val TALL_ROW_H_PX = ROW_H_PX
 private const val TALL_ROW_ART_PX = TALL_ROW_H_PX - (ROW_H_PX - ROW_ART_PX)
 const val ROW_GAP_PX = 32
 
-/** How far the middle of a title's capitals sits below the middle of its line, with a subtitle under it (measured on the phone). */
-private const val MARK_INK_DROP_PX = 5
-
-/** The same in a row of the title alone, where the capitals sit a little above the row's middle (measured on the phone). */
-private const val TITLE_ONLY_INK_DROP_PX = -1
-
-/** The download mark: Light's 40px arrow beside its 44px capitals, scaled to Amp's 37px ones (11dp, so it stays sharp). */
-private const val DOWNLOAD_MARK_PX = 33
-
 /** An action row's icon, centred in the cover's box where a list has covers. */
 const val ROW_ACTION_ICON_PX = 57
 
@@ -332,34 +286,32 @@ const val LIST_EDGE_PX = 21
 /** Where an album's covers start while its songs are being selected: with [LIST_EDGE_PX], 40px from the screen's edge. */
 const val ROW_LEAD_PX = 40 - LIST_EDGE_PX
 
-/** Where a library list row's content starts, 72px from the screen's edge: the download mark sits in the room it makes. */
+/** How far rows without covers are set in under a heading, 72px from the screen's edge — see [rowLeadPx]. */
 const val LIST_LEAD_PX = 72 - LIST_EDGE_PX
 
 /**
- * The lead before a row's content, holding its download mark: centred on the row
- * beside artwork, and without it moved [inkDropPx] from the middle to sit centred
- * on the title's capitals, as Light's music tool sets it.
+ * Provided by a page with more than one list under headings of its own (an
+ * artist's kinds of record, search's kinds of hit, an album's discs): there,
+ * rows without covers are set in from the headings so each list reads as its own.
  */
-@Composable
-private fun RowLead(downloaded: Boolean, liked: Boolean, inkDropPx: Int? = null) {
-    Box(Modifier.width(px(LIST_LEAD_PX)), contentAlignment = Alignment.CenterStart) {
-        RowMarkGlyph(downloaded, liked, if (inkDropPx == null) Modifier else Modifier.offset(y = px(inkDropPx)))
-    }
-}
+val LocalHeadedLists = staticCompositionLocalOf { false }
 
 /**
- * A rank where [RowLead] would be, so what follows starts 72px from the screen's
- * edge as in every list: dim, centred on the row as the cover is, and centred
- * across those 72px (the list's own edge is part of them).
+ * Where a row's content starts, from the list's edge: at the edge itself, as the
+ * headings, unless the row has no picture ([pictured]) and stands under one of
+ * [LocalHeadedLists]'s headings.
  */
+@Composable
+fun rowLeadPx(pictured: Boolean): Int = if (!pictured && LocalHeadedLists.current) LIST_LEAD_PX else 0
+
 /**
- * A rank starting on the list's 72px line, in a [RANK_SLOT_PX] slot the rest of
- * the row starts after, on the title's line: half a subtitle line up from the
- * row's middle where one sits under the title ([besideSubtitle]).
+ * A rank where the row starts, in a [RANK_SLOT_PX] slot the rest of the row
+ * starts after, on the title's line: half a subtitle line up from the row's
+ * middle where one sits under the title ([besideSubtitle]).
  */
 @Composable
 private fun NumberOnLine(number: Int, type: RowType, besideSubtitle: Boolean) {
-    Spacer(Modifier.width(px(LIST_LEAD_PX)))
+    Spacer(Modifier.width(px(rowLeadPx(pictured = false))))
     Box(
         Modifier
             .width(px(RANK_SLOT_PX))
@@ -381,28 +333,6 @@ private fun NumberOnLine(number: Int, type: RowType, besideSubtitle: Boolean) {
 /** [NumberOnLine]'s slot: the rank, and the air before the row it ranks. */
 private const val RANK_SLOT_PX = 56
 
-@Composable
-private fun NumberLead(number: Int, type: RowType) {
-    Box(Modifier.width(px(LIST_LEAD_PX)), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.width(px(2 * MARGIN_MIDDLE_IN_LEAD_PX)), contentAlignment = Alignment.Center) {
-            AppText(
-                number.toString(),
-                pxSp(type.titlePx),
-                lineHeight = pxSp(type.titleLinePx),
-                role = type.titleRole,
-                exact = true,
-                dim = true,
-                maxLines = 1,
-                align = TextAlign.Center,
-                modifier = Modifier.wrapContentWidth(unbounded = true),
-            )
-        }
-    }
-}
-
-/** The middle of the 72px margin, measured from the list's own edge. */
-private const val MARGIN_MIDDLE_IN_LEAD_PX = (LIST_LEAD_PX + LIST_EDGE_PX) / 2 - LIST_EDGE_PX
-
 /** An artist row: a track row's metrics, with the artist's picture where a server has one. */
 @Composable
 fun ArtistRow(
@@ -410,9 +340,6 @@ fun ArtistRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    /** Every track of the artist's is downloaded. */
-    downloaded: Boolean = false,
-    liked: Boolean = false,
     /** The server's picture of them, where it has one (Artist.imageId). */
     imageId: String? = null,
 ) {
@@ -435,8 +362,7 @@ fun ArtistRow(
             .rowClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Without pictures the mark sits on the name's first line.
-        RowLead(downloaded, liked, inkDropPx = if (covers) null else TITLE_ONLY_INK_DROP_PX - (nameLines - 1) * type.titleLinePx / 2)
+        Spacer(Modifier.width(px(rowLeadPx(pictured = covers))))
         if (covers) {
             // Round where an album is square, so the shape says what this is and a
             // face doesn't read as a sleeve that failed to load.
@@ -494,7 +420,7 @@ fun PlayAllRow(
     ) {
         // Starts where the covers start: a line of the list, not a row with an
         // empty sleeve.
-        Spacer(Modifier.width(px(LIST_LEAD_PX)))
+        Spacer(Modifier.width(px(rowLeadPx(pictured = headsList && !artworkHidden))))
         ActionButton(icon, label, inCoverBox = headsList && !artworkHidden, tall = tall, maxLines = if (wraps) MAX_WRAPPED_LINES else 1)
     }
 }
@@ -665,19 +591,14 @@ fun NumberedRow(
     coverArtId: String? = null,
     /** The album's widest number: see [rememberNumberColumn]. */
     numberColumn: Dp,
-    /**
-     * The lists' mark (see [RowMarkGlyph]) in their margin before the number,
-     * the number column starting on the line list titles start on.
-     */
-    markLead: Boolean = false,
-    downloaded: Boolean = false,
-    liked: Boolean = false,
+    /** Set in under a heading, the number column starting [LIST_LEAD_PX] in: an album's discs, each headed. */
+    indented: Boolean = false,
 ) {
     // A long title wraps, the row growing a title line for each line past the
     // first, the air above and below its lines as a one-line title's.
     val rowPx = if (subtitle.isNotBlank()) NUMBERED_ROW_TALL_PX else NUMBERED_ROW_H_PX
     val linesPx = NUMBERED_TITLE_LINE_PX + NUMBERED_SUB_LINE_PX * (if (subtitle.isNotBlank()) 2 else 1)
-    val numberLead = numberColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
+    val numberLead = numberColumn + px(NUMBER_GAP_PX) + if (indented) px(LIST_LEAD_PX) else 0.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -700,30 +621,19 @@ fun NumberedRow(
         // the whole block's.
         Column(modifier = Modifier.weight(1f)) {
             Row {
-                if (selected == null && markLead) {
-                    // On the title's first line, centred on its capitals as in the lists.
-                    Box(
-                        modifier = Modifier
-                            .width(px(LIST_LEAD_PX))
-                            .height(px(NUMBERED_TITLE_LINE_PX))
-                            .align(Alignment.Top),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        RowMarkGlyph(downloaded, liked, Modifier.offset(y = px(MARK_INK_DROP_PX)))
-                    }
-                }
+                if (selected == null && indented) Spacer(Modifier.width(px(LIST_LEAD_PX)))
                 if (selected == null) {
                     Box(
                         modifier = Modifier
-                            .width(lead - if (markLead) px(LIST_LEAD_PX) else 0.dp)
+                            .width(lead - if (indented) px(LIST_LEAD_PX) else 0.dp)
                             .padding(end = px(NUMBER_GAP_PX))
                             .then(
                                 // The waveform on the first of a wrapped title's lines, not the middle of them all.
                                 if (current) Modifier.align(Alignment.Top).height(px(NUMBERED_TITLE_LINE_PX))
                                 else Modifier.alignByBaseline(),
                             ),
-                        // Centred in the column, from the list's own edge (with the
-                        // mark, from the lists' title line), whose width the widest
+                        // Centred in the column, from the list's own edge (set in,
+                        // from the heading's indent), whose width the widest
                         // number sets.
                         contentAlignment = Alignment.Center,
                     ) {

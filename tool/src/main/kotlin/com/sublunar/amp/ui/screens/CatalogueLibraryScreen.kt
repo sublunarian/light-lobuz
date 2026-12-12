@@ -26,7 +26,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * One of the library home's lists for a catalogue — Recently Added, Tracks,
- * Releases, Artists, Favorites or Following — as Qobuz's apps list them, newest
+ * Releases, Artists, Favorites, Following or Purchased — as Qobuz's apps list them, newest
  * first. Read again each time it shows and when a favorite changes, so a like
  * undone is gone.
  */
@@ -51,7 +51,6 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                 failed.value = true
             }
         }
-        val favoriteRule by App.library.favoriteRule.collectAsState()
         val listState = rememberListAnchor("catalogue-library:${category.name}")
         val shown = hits.value
         LibrarySubPage {
@@ -65,8 +64,8 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                     ScrollableList(state = listState) {
                         items(shown, key = { it.key }) { hit ->
                             // In the mixed lists, each row says what it is.
-                            val kind = category == HomeCategory.FAVORITES || category == HomeCategory.RECENT
-                            CatalogueHitRow(hit, kind = kind, favoriteRule = favoriteRule, onArtist = ::openLibraryArtist) { track ->
+                            val kind = category in MIXED
+                            CatalogueHitRow(hit, kind = kind, onArtist = ::openLibraryArtist) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }
@@ -91,8 +90,11 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         }
     }
 
-    private suspend fun CatalogueServer.read(): List<CatalogueHit> =
-        if (category == HomeCategory.RECENT) catalogueRecent() else hitsOf(catalogueLibrary())
+    private suspend fun CatalogueServer.read(): List<CatalogueHit> = when (category) {
+        HomeCategory.RECENT -> catalogueRecent()
+        HomeCategory.PURCHASED -> cataloguePurchases()
+        else -> hitsOf(catalogueLibrary())
+    }
 
     private fun hitsOf(library: CatalogueLibrary): List<CatalogueHit> = when (category) {
         HomeCategory.SONGS -> library.tracks.map { CatalogueHit.OfTrack(it) }
@@ -109,6 +111,10 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         HomeCategory.ARTISTS -> "No artists in your library"
         HomeCategory.FOLLOWING -> "You don't follow anyone yet"
         HomeCategory.RECENT -> "Your library is empty"
+        HomeCategory.PURCHASED -> "Nothing purchased yet"
         else -> "No favorites yet"
     }
 }
+
+/** The lists that mix kinds, where each row says what it is. */
+private val MIXED = setOf(HomeCategory.FAVORITES, HomeCategory.RECENT, HomeCategory.PURCHASED)

@@ -282,13 +282,17 @@ class QobuzClient(
         read
     }
 
-    private suspend fun <T> favoritePages(type: String, pick: (QobuzFavorites) -> QobuzPage<T>?): List<T> {
+    private suspend fun <T> favoritePages(
+        type: String,
+        endpoint: String = "favorite/getUserFavorites",
+        pick: (QobuzFavorites) -> QobuzPage<T>?,
+    ): List<T> {
         val items = mutableListOf<T>()
         var offset = 0
         do {
             val page = pick(
                 serverJson.decodeFromString<QobuzFavorites>(
-                    api.get("favorite/getUserFavorites", listOf("type" to type, "offset" to "$offset", "limit" to "$LIST_PAGE")),
+                    api.get(endpoint, listOf("type" to type, "offset" to "$offset", "limit" to "$LIST_PAGE")),
                 ),
             ) ?: break
             items += page.items
@@ -519,6 +523,21 @@ class QobuzClient(
         (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
     }
 
+    /** What the account bought, as Qobuz's Purchases lists it: releases and tracks together, newest first. */
+    override suspend fun cataloguePurchases(): List<CatalogueHit> = coroutineScope {
+        val albums = async { favoritePages("albums", endpoint = PURCHASES) { it.albums } }
+        val tracks = async { favoritePages("tracks", endpoint = PURCHASES) { it.tracks } }
+        val favorites = favorites()
+        val likedAlbums = favorites.albums.mapTo(HashSet()) { it.id }
+        val likedTracks = favorites.tracks.mapTo(HashSet()) { it.id }
+        val releaseRows = albums.await().filter { it.streamable }
+            .map { CatalogueHit.OfRelease(it.toAlbum(liked = it.id in likedAlbums)) to (it.purchasedAt ?: 0) }
+        val trackRows = tracks.await().filter { it.playable }
+            .map { CatalogueHit.OfTrack(it.toTrack(liked = it.id in likedTracks)) to (it.purchasedAt ?: 0) }
+        Catalogue.keep(releaseRows.map { it.first.album })
+        (releaseRows + trackRows).sortedByDescending { it.second }.map { it.first }
+    }
+
     // --- Radio ---------------------------------------------------------------------
 
     /** Qobuz's radio for one song — see [catalogueRadio]. */
@@ -634,6 +653,7 @@ class QobuzClient(
         private const val SEARCH_PAGE = 30
         private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
+        private const val PURCHASES = "purchase/getUserPurchases"
         private const val PLAYLIST_ADD_MAX = 200
         private const val SIMILAR_ARTISTS = 10
         private const val SIMILAR_ARTISTS_ALL = 50

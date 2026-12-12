@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
 /**
  * How much of the player the cover gets.
  *
- * [NONE] is the default; [SMALL] is what Enable Artwork turns on: the cover in its
+ * [SMALL] is the default and what Enable Artwork turns on: the cover in its
  * own panel keeps the controls on black where they need no help to be read.
  */
 enum class ArtworkMode {
@@ -129,19 +129,6 @@ enum class FavoriteRating(val stars: Int) {
         val atLeast = if (this == FIVE) "$stars Stars" else "$stars+ Stars"
         return if (likes) "Likes or $atLeast" else atLeast
     }
-}
-
-/**
- * What the margin before a list's rows marks. Stored by name: never rename one.
- * A stored name no longer here (NONE, dropped in 1.0.1) reads as the default.
- */
-enum class RowMark(val label: String) {
-    LIKED("Favorites"),
-    DOWNLOADED("Downloaded");
-
-    /** Downloads only mark anything where a source can download: elsewhere it is favorites. */
-    fun among(sources: List<MusicSource>): RowMark =
-        if (sources.any { it.supportsDownloads }) this else LIKED
 }
 
 /** The Playlists list's orders, as its menu lists them. Stored by name: never rename one. */
@@ -568,16 +555,9 @@ class AppSettings(
      * the server went and found, and a library where only some artists have one
      * reads as broken rather than as sparse. With them off the artist rows fall
      * back to the tighter single-line pitch, exactly as they do with artwork
-     * switched off altogether. Hidden by default.
+     * switched off altogether. Shown by default, as Qobuz's own apps show them.
      */
-    val hideArtistImages: Pref<Boolean> = bool("pref.hideArtistImages", true)
-
-    /**
-     * What the margin before a row marks: what you have liked, what is
-     * downloaded, or nothing. The margin stays either way, because it is also
-     * what keeps every list's titles on one axis.
-     */
-    val rowMark: Pref<RowMark> = enum("pref.rowMark", RowMark.LIKED)
+    val hideArtistImages: Pref<Boolean> = bool("pref.hideArtistImages", false)
 
     /** Ratings that make favorites, where a source rates: 3 stars and up, as Plexamp's ❤️ Tracks. */
     val favoriteRating: Pref<FavoriteRating> = enum("pref.favoriteRating", FavoriteRating.THREE)
@@ -608,25 +588,13 @@ class AppSettings(
     /** An album's cover at the top of its page. */
     val albumPageArtwork: Pref<Boolean> = bool("pref.albumPageArtwork", true)
 
-    /** Whether artwork has been on before: the first time, the pages get covers and the lists stay text. */
-    private val artworkPlacesChosen: Pref<Boolean> = bool("pref.artworkPlacesChosen", false)
-
     /** Artwork on or off; the places keep their own switches across the two. */
     suspend fun enableArtwork(on: Boolean) {
-        if (on && !artworkPlacesChosen.first()) {
-            // The player alone; everywhere else is a choice to make.
-            nowPlayingArtwork.set(true)
-            listArtwork.set(false)
-            albumPageArtwork.set(false)
-            artistPageArtwork.set(false)
-            hideArtistImages.set(true)
-            artworkPlacesChosen.set(true)
-        }
         artwork.set(if (on) ArtworkMode.SMALL else ArtworkMode.NONE)
     }
 
-    /** How much of the player the cover gets, if any. None to start, as Light's own tools: covers are the heavier choice. */
-    val artwork: Pref<ArtworkMode> = enum("pref.artworkMode", ArtworkMode.NONE)
+    /** How much of the player the cover gets, if any. On to start, every place with it, as Qobuz's own apps: a catalogue is browsed by its covers. */
+    val artwork: Pref<ArtworkMode> = enum("pref.artworkMode", ArtworkMode.SMALL)
 
     // --- Network and downloads -----------------------------------------------
 

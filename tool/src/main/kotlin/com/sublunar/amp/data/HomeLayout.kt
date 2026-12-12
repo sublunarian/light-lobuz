@@ -13,7 +13,10 @@ enum class HomeCategory(val title: String, val onByDefault: Boolean) {
     /** Artists and labels followed: a catalogue's alone (Qobuz). */
     FOLLOWING("Following", true),
     DOWNLOADED("Downloaded", true),
-    GENRES("Genres", false),
+
+    /** What was bought: a catalogue's alone (Qobuz). */
+    PURCHASED("Purchased", true),
+    GENRES("Genres", true),
 }
 
 /**

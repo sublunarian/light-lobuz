@@ -1,17 +1,22 @@
 package com.sublunar.amp.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -19,15 +24,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Album
-import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueProfile
 import com.sublunar.amp.data.CatalogueSection
@@ -50,25 +55,32 @@ import com.sublunar.amp.ui.components.GlyphPlayRow
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
 import com.sublunar.amp.ui.components.HeaderOverPage
 import com.sublunar.amp.ui.components.ListScreen
-import com.sublunar.amp.ui.components.ROW_H_PX
+import com.sublunar.amp.ui.components.LocalHeadedLists
+import com.sublunar.amp.ui.components.ROW_SUB_LINE_PX
+import com.sublunar.amp.ui.components.ROW_SUB_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
+import com.sublunar.amp.ui.components.ROW_TITLE_PX
+import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ScrollableList
-import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.TextRole
 import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.components.TrackRow
 import com.sublunar.amp.ui.components.appClickable
+import com.sublunar.amp.ui.components.appTextStyle
 import com.sublunar.amp.ui.components.headerTakesOverPx
 import com.sublunar.amp.ui.components.rememberArtwork
 import com.sublunar.amp.ui.components.rememberArtworkLoad
 import com.sublunar.amp.ui.components.rememberListAnchor
+import com.sublunar.amp.ui.components.rowLeadPx
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.ui.LightThemeTokens
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -128,7 +140,8 @@ class CatalogueArtistScreen(
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= takesOverPx }
         }
         val followed = title in App.library.likedArtistNames.collectAsState().value
-        val favoriteRule by App.library.favoriteRule.collectAsState()
+        val coversHidden by App.hideListArtwork.collectAsState()
+        val photosHidden by App.hideArtistImages.collectAsState()
 
         LibrarySubPage {
             HeaderOverPage(
@@ -139,7 +152,9 @@ class CatalogueArtistScreen(
                 when {
                     shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                     shown == null -> CenteredNote("Loading…")
-                    else -> ScrollableList(state = listState, fadingBar = true, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
+                    // Most Popular, the latest release and each row a list under its own heading.
+                    else -> CompositionLocalProvider(LocalHeadedLists provides true) {
+                      ScrollableList(state = listState, fadingBar = true, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
                         item(key = "name") { ArtistNameCard(title, photo, inList = true) { nameBottomPx = it } }
                         item(key = "play") {
                             Column {
@@ -164,7 +179,6 @@ class CatalogueArtistScreen(
                                     title = track.title,
                                     subtitle = track.album,
                                     coverArtId = track.coverArtId,
-                                    liked = favoriteRule.of(track),
                                     onClick = { playFromRow(shown.topTracks, index) },
                                     onLongClick = { go { TrackActionsScreen(it, track.id, known = track) } },
                                 )
@@ -174,7 +188,7 @@ class CatalogueArtistScreen(
                             item(key = "latest") {
                                 Column {
                                     ShelfHeading("Latest Release", first = shown.topTracks.isEmpty(), onSeeAll = null)
-                                    LatestRelease(latest, shown.latestDate) { openAlbum(latest.id, Parent.Here) }
+                                    LatestRelease(latest, shown.latestDate, coversHidden) { openAlbum(latest.id, Parent.Here) }
                                 }
                             }
                         }
@@ -183,8 +197,10 @@ class CatalogueArtistScreen(
                             item(key = "shelf-${section.key ?: section.title}") {
                                 Column {
                                     ShelfHeading(section.title) { openSection(section) }
-                                    Shelf(section.albums, key = { it.id }) { album ->
-                                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), AppIcons.Album) {
+                                    // Critics' picks larger, one and a half across, as Qobuz's app shows them.
+                                    val across = if (section === shown.awarded) AWARDED_ACROSS else SHELF_ACROSS
+                                    Shelf(section.albums, key = { it.id }, across = across, artless = coversHidden) { album, cell ->
+                                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
                                             openAlbum(album.id, Parent.Here)
                                         }
                                     }
@@ -195,8 +211,8 @@ class CatalogueArtistScreen(
                             item(key = "playlists") {
                                 Column {
                                     ShelfHeading("Playlists") { go { CataloguePlaylistsScreen(it, title, shown.playlists) } }
-                                    Shelf(shown.playlists, key = { it.id }) { playlist ->
-                                        ShelfTile(playlist.coverArtId, playlist.name, "", AppIcons.QueueMusic) {
+                                    Shelf(shown.playlists, key = { it.id }, artless = coversHidden) { playlist, cell ->
+                                        ShelfTile(playlist.coverArtId, playlist.name, "", cell, coversHidden) {
                                             go { PlaylistDetailScreen(it, playlist.id, playlist.name) }
                                         }
                                     }
@@ -207,8 +223,8 @@ class CatalogueArtistScreen(
                             item(key = "similar") {
                                 Column {
                                     ShelfHeading("Similar Artists") { go { CatalogueSimilarScreen(it, id, title) } }
-                                    Shelf(shown.similar, key = { it.id }) { artist ->
-                                        ShelfTile(artist.imageId, artist.name, "", TabGlyphs.Microphone, round = true) {
+                                    Shelf(shown.similar, key = { it.id }, artless = photosHidden) { artist, cell ->
+                                        ShelfTile(artist.imageId, artist.name, "", cell, photosHidden, round = true) {
                                             openCatalogueArtist(artist.id, artist.name)
                                         }
                                     }
@@ -216,6 +232,7 @@ class CatalogueArtistScreen(
                             }
                         }
                         item(key = "end") { Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX))) }
+                      }
                     }
                 }
             }
@@ -246,122 +263,235 @@ private fun SimpleLightScreen<*>.rememberCataloguePhoto(name: String, imageId: S
 
 /**
  * A section's name, a size up from the library's headings, with See All at the
- * right where the row has more to show: the whole line opens it.
+ * right, a list's second line in size, where the row has more to show: the
+ * whole line opens it.
  */
 @Composable
 private fun ShelfHeading(text: String, first: Boolean = false, onSeeAll: (() -> Unit)?) {
     Column {
         if (!first) Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX)))
         Row(
-            modifier = Modifier.fillMaxWidth().then(if (onSeeAll != null) Modifier.appClickable(onClick = onSeeAll) else Modifier),
-            // Both from the top, at one size: on one line.
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onSeeAll != null) Modifier.appClickable(onClick = onSeeAll) else Modifier)
+                .padding(bottom = px(SHELF_HEADING_GAP_PX)),
         ) {
-            Column(Modifier.weight(1f)) { SectionLabel(text, dim = false, startPx = 0, topPx = 0, large = true) }
+            AppText(
+                text,
+                pxSp(LightType.FINE_PX),
+                lineHeight = pxSp(LightType.FINE_LINE_PX),
+                role = TextRole.Fine,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
             if (onSeeAll != null) {
                 AppText(
                     "See All",
-                    pxSp(LightType.FINE_PX),
-                    lineHeight = pxSp(LightType.FINE_LINE_PX),
-                    role = TextRole.Fine,
+                    pxSp(ROW_SUB_PX),
+                    lineHeight = pxSp(ROW_SUB_LINE_PX),
+                    role = TextRole.Detail,
                     dim = true,
+                    modifier = Modifier.alignByBaseline(),
                 )
             }
         }
     }
 }
 
-/** Items side by side, two and a half across, the rest a slide away. */
+/**
+ * Items side by side, [across] of them filling the screen's width, out under
+ * the scroll bar's lane to its edge, the rest a slide away. [artless], each
+ * is set off from the next by a hairline, with no covers to do it.
+ */
 @Composable
-private fun <T> Shelf(items: List<T>, key: (T) -> Any, tile: @Composable (T) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+private fun <T> Shelf(
+    items: List<T>,
+    key: (T) -> Any,
+    across: Float = SHELF_ACROSS,
+    artless: Boolean,
+    tile: @Composable (T, Dp) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().underScrollLane(px(SCROLLBAR_LANE_PX))) {
         val gap = px(SHELF_GAP_PX)
-        val cell = (maxWidth - gap * 2) / SHELF_ACROSS
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            items(items, key = key) { item ->
-                Column(Modifier.width(cell)) { tile(item) }
+        val cell = shelfCell(maxWidth, across, gap)
+        val hairline = with(LocalDensity.current) { 1.toDp() }
+        LazyRow {
+            itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+                Row {
+                    if (index > 0 && artless) {
+                        Spacer(Modifier.width((gap - hairline) / 2))
+                        Box(Modifier.width(hairline).height(cell).background(LightThemeTokens.colors.contentSecondary))
+                        Spacer(Modifier.width((gap - hairline) / 2))
+                    } else if (index > 0) {
+                        Spacer(Modifier.width(gap))
+                    }
+                    Column(Modifier.width(cell)) { tile(item, cell) }
+                }
             }
         }
     }
 }
 
-/** A cover filling its cell, square, or round for an artist, its name under it and a second line under that. */
+/** A cell's width where [across] of them, and the [gap]s between them, fill [width]. */
+private fun shelfCell(width: Dp, across: Float, gap: Dp): Dp = (width - gap * (ceil(across) - 1)) / across
+
+/** As wide as the list and the scroll bar's [lane] beside it: what the overlay bar is drawn over while it shows. */
+private fun Modifier.underScrollLane(lane: Dp) = layout { measurable, constraints ->
+    val wide = constraints.maxWidth + lane.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+}
+
+/**
+ * A cover filling its [cell], square, or round for an artist, its name under it
+ * and a second line under that, in a list row's two sizes. With covers off
+ * ([artless]), the two lines in the cover's place instead, the name wrapping.
+ */
 @Composable
 private fun ShelfTile(
     coverArtId: String?,
     title: String,
     subtitle: String,
-    fallback: ImageVector,
+    cell: Dp,
+    artless: Boolean,
     round: Boolean = false,
     onClick: () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cell = maxWidth
-        Column(Modifier.fillMaxWidth().appClickable(onClick = onClick)) {
-            Cover(coverArtId, cell, fallback, round)
-            Spacer(Modifier.height(px(SHELF_TEXT_GAP_PX)))
+    Column(Modifier.fillMaxWidth().appClickable(onClick = onClick)) {
+        if (artless) {
+            ArtlessCover(title, subtitle, cell)
+            return@Column
+        }
+        Cover(coverArtId, cell, round)
+        Spacer(Modifier.height(px(SHELF_TEXT_GAP_PX)))
+        AppText(
+            title,
+            pxSp(ROW_TITLE_PX),
+            lineHeight = pxSp(ROW_TITLE_LINE_PX),
+            role = TextRole.Fine,
+            maxLines = 1,
+        )
+        if (subtitle.isNotEmpty()) {
             AppText(
-                title,
-                pxSp(LightType.FINE_PX),
-                lineHeight = pxSp(LightType.FINE_LINE_PX),
-                role = TextRole.Fine,
+                subtitle,
+                pxSp(ROW_SUB_PX),
+                lineHeight = pxSp(ROW_SUB_LINE_PX),
+                role = TextRole.Detail,
+                dim = true,
                 maxLines = 1,
             )
-            if (subtitle.isNotEmpty()) {
-                AppText(
-                    subtitle,
-                    pxSp(LightType.FINE_PX),
-                    lineHeight = pxSp(LightType.FINE_LINE_PX),
-                    role = TextRole.Fine,
-                    dim = true,
-                    maxLines = 1,
-                )
+        }
+    }
+}
+
+/**
+ * A release's name and second line where its cover would be, centred down a
+ * box the cover's size: the name wraps, a word too long for the width broken
+ * with a hyphen, and as many lines as the box holds.
+ */
+@Composable
+private fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
+    val titleStyle = appTextStyle(pxSp(ROW_TITLE_PX), pxSp(ROW_TITLE_LINE_PX), TextRole.Fine)
+    val subStyle = appTextStyle(pxSp(ROW_SUB_PX), pxSp(ROW_SUB_LINE_PX), TextRole.Detail)
+    val density = LocalDensity.current
+    val widthPx = with(density) { cell.roundToPx() }
+    val lines = with(density) {
+        val room = cell.toPx() - if (subtitle.isEmpty()) 0f else subStyle.lineHeight.toPx()
+        (room / titleStyle.lineHeight.toPx()).toInt().coerceAtLeast(1)
+    }
+    Column(Modifier.size(cell), verticalArrangement = Arrangement.Center) {
+        AppText(
+            rememberHyphenated(title, titleStyle, widthPx),
+            pxSp(ROW_TITLE_PX),
+            lineHeight = pxSp(ROW_TITLE_LINE_PX),
+            role = TextRole.Fine,
+            maxLines = lines,
+        )
+        if (subtitle.isNotEmpty()) {
+            AppText(
+                subtitle,
+                pxSp(ROW_SUB_PX),
+                lineHeight = pxSp(ROW_SUB_LINE_PX),
+                role = TextRole.Detail,
+                dim = true,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * [text] with each word too wide for [widthPx] broken over lines, a hyphen at
+ * each break, so it wraps there rather than at whatever letter the line ends on.
+ */
+@Composable
+private fun rememberHyphenated(text: String, style: TextStyle, widthPx: Int): String {
+    val measurer = rememberTextMeasurer()
+    return remember(text, style, widthPx) {
+        fun fits(part: String) = measurer.measure(part, style, softWrap = false, maxLines = 1).size.width <= widthPx
+        text.split(' ').joinToString(" ") { word ->
+            if (fits(word)) return@joinToString word
+            val parts = mutableListOf<String>()
+            var rest = word
+            while (!fits(rest)) {
+                // The longest start that fits with its hyphen; one letter at least, so it ends.
+                var take = rest.length - 1
+                while (take > 1 && !fits(rest.take(take) + "-")) take--
+                parts += rest.take(take) + "-"
+                rest = rest.drop(take)
             }
+            parts += rest
+            parts.joinToString("\n")
         }
     }
 }
 
 @Composable
-private fun Cover(coverArtId: String?, size: Dp, fallback: ImageVector, round: Boolean = false) {
+private fun Cover(coverArtId: String?, size: Dp, round: Boolean = false) {
     val image = rememberArtwork(coverArtId, with(LocalDensity.current) { size.roundToPx() })
     ArtworkTile(
         image,
         size = size,
         corner = if (round) size / 2 else px(SHELF_CORNER_PX),
-        fallback = fallback,
+        fallback = if (round) TabGlyphs.Microphone else AppIcons.Album,
     )
 }
 
-/** The newest release: its cover as wide as a row's, and beside it its name, who it's by and the day it came out. */
+/**
+ * The newest release: its cover as wide as a row's, and beside it its name, who
+ * it's by and the day it came out, in a list row's sizes. [artless], the lines alone.
+ */
 @Composable
-private fun LatestRelease(album: Album, date: String?, onClick: () -> Unit) {
+private fun LatestRelease(album: Album, date: String?, artless: Boolean, onClick: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = px(SHELF_GAP_PX)
-        val cell = (maxWidth - gap * 2) / SHELF_ACROSS
+        val cell = shelfCell(maxWidth + px(SCROLLBAR_LANE_PX), SHELF_ACROSS, px(SHELF_GAP_PX))
         Row(Modifier.fillMaxWidth().appClickable(onClick = onClick)) {
-            Cover(album.coverArtId, cell, AppIcons.Album)
-            Spacer(Modifier.width(px(LATEST_TEXT_GAP_PX)))
+            if (!artless) {
+                Cover(album.coverArtId, cell)
+                Spacer(Modifier.width(px(LATEST_TEXT_GAP_PX)))
+            } else {
+                Spacer(Modifier.width(px(rowLeadPx(pictured = false))))
+            }
             Column(Modifier.weight(1f)) {
                 AppText(
                     album.title,
-                    pxSp(LightType.FINE_PX),
-                    lineHeight = pxSp(LightType.FINE_LINE_PX),
+                    pxSp(ROW_TITLE_PX),
+                    lineHeight = pxSp(ROW_TITLE_LINE_PX),
                     role = TextRole.Fine,
                     maxLines = 3,
                 )
                 if (album.artist.isNotBlank()) {
                     AppText(
                         album.artist,
-                        pxSp(LightType.FINE_PX),
-                        lineHeight = pxSp(LightType.FINE_LINE_PX),
-                        role = TextRole.Fine,
+                        pxSp(ROW_SUB_PX),
+                        lineHeight = pxSp(ROW_SUB_LINE_PX),
+                        role = TextRole.Detail,
                         dim = true,
                         maxLines = 2,
                     )
                 }
                 releaseDay(date)?.let { day ->
-                    Spacer(Modifier.height(px(SHELF_TEXT_GAP_PX)))
-                    AppText(day, pxSp(LightType.FINE_PX), lineHeight = pxSp(LightType.FINE_LINE_PX), role = TextRole.Fine, dim = true)
+                    AppText(day, pxSp(ROW_SUB_PX), lineHeight = pxSp(ROW_SUB_LINE_PX), role = TextRole.Detail, dim = true)
                 }
             }
         }
@@ -512,7 +642,6 @@ open class CatalogueListScreen(
                 failed.value = true
             }
         }
-        val favoriteRule by App.library.favoriteRule.collectAsState()
         val listState = rememberListAnchor("catalogue-list:$key")
         val shown = hits.value
         LibrarySubPage {
@@ -525,7 +654,7 @@ open class CatalogueListScreen(
                     val tracks = shown.filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
                     ScrollableList(state = listState) {
                         items(shown, key = { it.key }) { hit ->
-                            CatalogueHitRow(hit, kind = false, favoriteRule = favoriteRule) { track ->
+                            CatalogueHitRow(hit, kind = false) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }
@@ -539,11 +668,17 @@ open class CatalogueListScreen(
 /** Most Popular shows this many; See All has them all. */
 private const val TOP_SHOWN = 5
 
-/** Between one section and the next heading: as the library's artist pages leave between groups. */
-private const val SHELF_GAP_ABOVE_PX = (ROW_H_PX - ROW_TITLE_LINE_PX) / 2
+/** Between one section and the next heading. */
+private const val SHELF_GAP_ABOVE_PX = 72
+
+/** Between a heading and the row or list under it. */
+private const val SHELF_HEADING_GAP_PX = 30
 
 /** Two and a half covers across, so the row says it slides. */
 private const val SHELF_ACROSS = 2.5f
+
+/** Critics' picks: one and a half across, the covers larger. */
+private const val AWARDED_ACROSS = 1.5f
 private const val SHELF_GAP_PX = 30
 private const val SHELF_CORNER_PX = 6
 private const val SHELF_TEXT_GAP_PX = 14

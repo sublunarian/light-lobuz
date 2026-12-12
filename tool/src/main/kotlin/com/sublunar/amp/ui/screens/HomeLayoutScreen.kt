@@ -56,6 +56,7 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             if (sources.none { it.supportsCatalogue }) {
                 add(HomeCategory.FOLLOWING)
                 add(HomeCategory.RECENT)
+                add(HomeCategory.PURCHASED)
             }
         }
         val order = layout.order - hidden

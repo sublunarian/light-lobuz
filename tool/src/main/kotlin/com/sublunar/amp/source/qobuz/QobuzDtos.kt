@@ -62,6 +62,7 @@ internal data class QobuzAlbum(
     val tracks: QobuzPage<QobuzTrack>? = null,
     val label: QobuzLabel? = null,
     @SerialName("favorited_at") val favoritedAt: Long? = null,
+    @SerialName("purchased_at") val purchasedAt: Long? = null,
 )
 
 @Serializable
@@ -79,6 +80,7 @@ internal data class QobuzTrack(
     /** Whether a 30-second preview plays when the whole track won't. */
     val sampleable: Boolean = false,
     @SerialName("favorited_at") val favoritedAt: Long? = null,
+    @SerialName("purchased_at") val purchasedAt: Long? = null,
     /** In a playlist, this entry's own id: what a remove or a move names, as a song can be in it twice. */
     @SerialName("playlist_track_id") val playlistTrackId: Long? = null,
 ) {
@@ -116,6 +118,7 @@ internal data class QobuzSimilarArtists(val artists: QobuzPage<QobuzArtist>? = n
 @Serializable
 internal data class QobuzSuggestions(val tracks: QobuzPage<QobuzTrack>? = null)
 
+/** favorite/getUserFavorites' answer, and purchase/getUserPurchases', which has the same shape. */
 @Serializable
 internal data class QobuzFavorites(
     val albums: QobuzPage<QobuzAlbum>? = null,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -50,7 +51,7 @@ import com.sublunar.amp.ui.components.GlyphPlayRow
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
 import com.sublunar.amp.ui.components.HeaderOverPage
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
-import com.sublunar.amp.ui.components.LIST_LEAD_PX
+import com.sublunar.amp.ui.components.LocalHeadedLists
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
@@ -121,7 +122,6 @@ class ArtistDetailScreen(
         } else {
             HeadingRow(
                 TOP_SONGS,
-                leadPx = if (grouped) 0 else LIST_LEAD_PX,
                 tight = true,
                 tightHeightPx = headingPx,
                 onClick = openPopular,
@@ -132,15 +132,13 @@ class ArtistDetailScreen(
                 title = track.title,
                 subtitle = "",
                 coverArtId = track.coverArtId,
-                // Under a heading on the list's line, set in further so they read as its own.
+                // Under a heading at the list's edge, set in a little so they read as its own.
                 modifier = Modifier.padding(start = px(if (grouped) 0 else POPULAR_SONG_INDENT_PX)),
                 // A preview of what the artist is known for, not a list to keep: no download marks.
-                downloaded = false,
                 artworkHidden = true,
                 onClick = { playFromRow(popular, index, fromDownloads = downloaded) },
                 onLongClick = { openTrackActions(track.id, null, onArtistPage = name, downloaded = downloaded) },
                 number = index + 1,
-                numberOnLine = true,
                 oneLinePx = POPULAR_ROW_PX,
             )
         }
@@ -214,7 +212,6 @@ class ArtistDetailScreen(
                 pxSp(LightType.FINE_PX),
                 lineHeight = pxSp(LightType.FINE_LINE_PX),
                 role = TextRole.Fine,
-                dim = true,
             )
         }
     }
@@ -262,7 +259,6 @@ class ArtistDetailScreen(
         val onPhone = downloadedIdsIf(downloaded)
         val songs = remember(theirs, onPhone) { theirs.among(onPhone) }
         val artistAlbums = remember(songs, albums) { App.library.albumsOf(songs) }
-        val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
 
         // Empty where the server has none (Navidrome needs Last.fm set up).
         // Not asked for where the source has no such list.
@@ -308,6 +304,8 @@ class ArtistDetailScreen(
         val barTopPx = if (bleeds) HEADER_BAR_PX else 0
         val sparePx = if (bleeds) BLEED_SPARE_PX else 0
 
+        // Grouped, each kind of record is its own list under its heading.
+        CompositionLocalProvider(LocalHeadedLists provides (groups != null)) {
         LibrarySubPage {
             HeaderOverPage(
                 bleeds = bleeds,
@@ -389,8 +387,6 @@ class ArtistDetailScreen(
                                 keepSubtitleLine = true,
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
-                                downloaded = album.id in downloadedAlbums,
-                                liked = App.library.favoriteRule.collectAsState().value.of(album),
                                 onClick = { openAlbum(album.id, Parent.Here, downloaded) },
                                 onLongClick = { go { AlbumActionsScreen(it, album.id, onArtistPage = name, downloaded = downloaded) } },
                                 tall = true,
@@ -403,6 +399,7 @@ class ArtistDetailScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -546,9 +543,6 @@ class ArtistPopularScreen(
     @Composable
     override fun Content() {
         val songs = rememberPopular()?.among(downloadedIdsIf(downloaded))
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        // Likes changed since the songs were read: see LibraryRepository.songLikes.
-        val songLikes by App.library.songLikes.collectAsState()
         // Anchor and selection owner both.
         val owner = "${artistPlace(name, downloaded)}/top"
         val selection = rememberSelection(owner)
@@ -592,8 +586,6 @@ class ArtistPopularScreen(
                             title = track.title,
                             subtitle = track.album,
                             coverArtId = track.coverArtId,
-                            downloaded = track.id in downloadedIds,
-                            liked = (songLikes[track.id] ?: track.liked) || App.library.favoriteRule.collectAsState().value.rated(track.rating),
                             selected = if (selection.active) track.id in selection.selected else null,
                             onClick = {
                                 if (selection.active) {
@@ -654,8 +646,6 @@ private val RECORD_GROUPS = listOf(
 @Composable
 private fun HeadingRow(
     text: String,
-    /** How far into the list the words start: its own edge, or its titles' 72px line. */
-    leadPx: Int = 0,
     /**
      * A one-line row's height with the words where they were, so the air below
      * is about half the air above: for a heading over one-line rows.
@@ -672,7 +662,7 @@ private fun HeadingRow(
             .fillMaxWidth()
             .height(px(heightPx))
             .rowClickable(onClick = onClick)
-            .padding(start = px(leadPx), top = px(if (tight) (ROW_H_PX - type.titleLinePx) / 2 else 0)),
+            .padding(top = px(if (tight) (ROW_H_PX - type.titleLinePx) / 2 else 0)),
         contentAlignment = if (tight) Alignment.TopStart else Alignment.CenterStart,
     ) {
         AppText(

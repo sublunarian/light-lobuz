@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import com.sublunar.amp.ui.components.LocalHeadedLists
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.mutableFloatStateOf
@@ -95,9 +97,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
         results = withContext(Dispatchers.Default) { App.library.search(live) }
     }
     // For the rows' marks, as the lists': what is liked comes with the results.
-    val downloadedArtists by App.library.downloadedArtistNames(ArtistCredit.ALBUM).collectAsState()
-    val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
-    val downloadedTracks by App.library.downloadedTrackIds.collectAsState()
     val listState = rememberListAnchor("search")
     val catalogue = App.serverClient.collectAsState().value is CatalogueServer
     // Each new query's results from the top; the same query, come back to from a
@@ -151,6 +150,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
             if (catalogue) {
                 if (live.isNotBlank()) CatalogueResultsView(live, typing, lane)
             } else if (live.isNotBlank() || !typing) {
+                // Artists, Albums and Songs, each a list under its heading.
+                CompositionLocalProvider(LocalHeadedLists provides true) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -167,8 +168,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
                             ArtistRow(
                                 name = artist.name,
                                 imageId = artist.imageId,
-                                downloaded = artist.name in downloadedArtists,
-                                liked = App.library.favoriteRule.collectAsState().value.of(artist),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // The results stay, for back to return to.
@@ -185,8 +184,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 subtitle = album.artist,
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
-                                downloaded = album.id in downloadedAlbums,
-                                liked = App.library.favoriteRule.collectAsState().value.of(album),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     openAlbum(album.id, Parent.artist(album.artist))
@@ -205,8 +202,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 title = track.title,
                                 subtitle = track.artist,
                                 coverArtId = track.coverArtId,
-                                downloaded = track.id in downloadedTracks,
-                                liked = App.library.favoriteRule.collectAsState().value.of(track),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // A song found is a search finished: back out of
@@ -218,6 +213,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                             )
                         }
                     }
+                }
                 }
                 ListScrollBar(listState)
             }

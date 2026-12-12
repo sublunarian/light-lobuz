@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import com.sublunar.amp.ui.components.LocalHeadedLists
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,11 +68,12 @@ class CatalogueProfileScreen(
                 failed.value = true
             }
         }
-        val favoriteRule by App.library.favoriteRule.collectAsState()
         val listState = rememberListAnchor("catalogue-$key")
         LibrarySubPage {
             AppHeader(onBack = { goBack() }, title = page.value?.name?.ifBlank { null } ?: name)
             val shown = page.value
+            // Most Popular and each kind of record, a list under its own heading.
+            CompositionLocalProvider(LocalHeadedLists provides true) {
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
@@ -84,7 +87,6 @@ class CatalogueProfileScreen(
                                 title = track.title,
                                 subtitle = track.album,
                                 coverArtId = track.coverArtId,
-                                liked = favoriteRule.of(track),
                                 onClick = { playFromRow(shown.topTracks, index) },
                                 onLongClick = { go { TrackActionsScreen(it, track.id, known = track) } },
                             )
@@ -99,12 +101,12 @@ class CatalogueProfileScreen(
                                 subtitle = album.year?.toString() ?: "",
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
-                                liked = favoriteRule.of(album),
                                 onClick = { openAlbum(album.id, Parent.Here) },
                             )
                         }
                     }
                 }
+            }
             }
         }
     }
