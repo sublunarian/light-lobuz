@@ -1,4 +1,4 @@
-AmpQobuz, an unofficial Qobuz version of Amp. This application uses the Qobuz
+Lobuz, an unofficial Qobuz version of Amp. This application uses the Qobuz
 API but is not certified by Qobuz.
 
 Amp
@@ -41,6 +41,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The icons in tool/src/main/kotlin/com/sublunar/amp/ui/components/MaterialGlyphs.kt
+The icons in tool/src/main/kotlin/com/sublunar/lobuz/ui/components/MaterialGlyphs.kt
 and ArtistIcon.kt use Google's Material Icons and Material Symbols, under the
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

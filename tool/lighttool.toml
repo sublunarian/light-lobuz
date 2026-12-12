@@ -1,5 +1,5 @@
 [tool]
-id = "com.sublunar.ampqobuz"
+id = "com.sublunar.lobuz"
 label = "Lobuz"
 versionCode = 8
 versionName = "0.7.0"
@@ -16,10 +16,10 @@ permissions = [
 # cleartext-http: a self-hosted server on a home network usually speaks plain
 # http://, and without this Android refuses every such request.
 # tool-manager-provider: a computer adds music and playlists through LightOS's
-# Tool Manager, into Amp's own storage (see ToolManagerFolders).
+# Tool Manager, into Lobuz's own storage (see ToolManagerFolders).
 capabilities = ["detached-audio", "cleartext-http", "tool-manager-provider"]
 # A large library's lists and queue fit in Android's normal 128 MB heap only
-# just; this lets Amp grow to 256 MB on the LP3 before it runs out.
+# just; this lets Lobuz grow to 256 MB on the LP3 before it runs out.
 largeHeap = true
 # Real LP3 hardware binds to the LightOS system app.
 # Use "com.thelightphone.sdk.emulator" for the LightOS emulator instead, and

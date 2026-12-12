@@ -1,5 +1,5 @@
 # Watches the light-sdk submodule and opens a PR when upstream moves.
-# The PR's CI run then answers the only question that matters: does Amp
+# The PR's CI run then answers the only question that matters: does Lobuz
 # still build on it?
 version: 2
 updates:

@@ -1,0 +1,106 @@
+package com.sublunar.lobuz.source.plex
+
+import com.sublunar.lobuz.data.MusicServer
+import com.sublunar.lobuz.data.MusicSource
+import com.sublunar.lobuz.data.ServerFeatures
+import com.sublunar.lobuz.data.SourceKind
+import com.sublunar.lobuz.data.StreamFormat
+import com.sublunar.lobuz.source.AddAction
+import com.sublunar.lobuz.source.AddEntry
+import com.sublunar.lobuz.source.ConnectionRow
+import com.sublunar.lobuz.source.SourceCapabilities
+import com.sublunar.lobuz.source.SourceProvider
+import com.sublunar.lobuz.source.SourceUi
+
+/**
+ * A Plex Media Server's music library.
+ *
+ * Of the fields on a MusicSource, `token`, `machineIdentifier`, `deviceId`
+ * and `connections` are this kind's own. Everything else on the record is
+ * shared.
+ */
+object PlexProvider : SourceProvider {
+    override val kind = SourceKind.PLEX
+
+    /**
+     * The original file, or MP3: Plex's universal music transcoder produces
+     * MP3 whatever is asked for, with nothing in the response to admit it,
+     * so the formats it can't serve are absent rather than silently swapped.
+     */
+    override val streamFormats: List<StreamFormat> = listOf(StreamFormat.RAW, StreamFormat.MP3)
+
+
+    /**
+     * Plex has star ratings but no separate favourite, so nothing for a heart
+     * to sync to. An empty playlist is made by naming the library as its
+     * contents — see PlexClient.createPlaylist.
+     */
+    override fun capabilities(features: ServerFeatures?) = SourceCapabilities(
+        likes = false,
+        ratings = true,
+        radio = true,
+        downloads = true,
+        originalDownload = true,
+        serverScan = true,
+        libraries = true,
+        releaseTypes = true,
+        popularSongs = true,
+        // Rated by rating key, as albums and songs are: /:/rate takes any.
+        artistRatings = true,
+    )
+
+    override fun createClient(source: MusicSource): MusicServer? =
+        if (source.baseUrl.isBlank() || source.token.isBlank()) {
+            null
+        } else {
+            PlexClient(
+                source.baseUrl,
+                source.token,
+                source.machineIdentifier,
+                source.playerName.ifBlank { null },
+                source.deviceId,
+            )
+        }
+
+    override val ui: SourceUi get() = PlexUi
+
+    /** Matched by the server's own id, so a server re-linked from another address is still the one it was. */
+    override fun isSameServer(existing: MusicSource, incoming: MusicSource): Boolean =
+        existing.machineIdentifier.isNotBlank() && existing.machineIdentifier == incoming.machineIdentifier
+
+    /**
+     * The server's other advertised addresses, tried for one that answers.
+     * The address that answered at link time is usually the LAN one, which
+     * dies the moment the phone leaves that network.
+     */
+    override suspend fun relocate(source: MusicSource): MusicSource? {
+        if (source.connections.isEmpty()) return null
+        val found = PlexAccount.firstReachable(
+            relocationOrder(source), source.deviceId, source.machineIdentifier,
+        ) ?: return null
+        return if (found == source.baseUrl) null else source.copy(baseUrl = found)
+    }
+
+    /** What plex.tv lists for this server now — see PlexAccount.advertised. */
+    override suspend fun advertisedAddresses(source: MusicSource): List<String>? =
+        PlexAccount.advertised(source.machineIdentifier, source.token, source.deviceId)
+
+    override suspend fun firstAnswering(uris: List<String>, source: MusicSource, quickOnly: Boolean): String? =
+        PlexAccount.firstReachable(uris, source.deviceId, source.machineIdentifier, quickOnly = quickOnly)
+}
+
+/**
+ * The other addresses first, and the one that just failed last. A minus on a
+ * list drops only the first match, so a stored address listed twice is still
+ * tried once early.
+ */
+internal fun relocationOrder(source: MusicSource): List<String> = (source.connections - source.baseUrl) + source.baseUrl
+
+private object PlexUi : SourceUi {
+    override val addEntries = listOf(AddEntry("Plex Server", AddAction.OpenScreen { PlexLinkScreen(it) }))
+
+    // Plex signs in by token, so there are no fields to edit: a different
+    // server or account means linking again, which updates this source in
+    // place. The row still states where the music comes from.
+    override fun connection(source: MusicSource) = ConnectionRow()
+}

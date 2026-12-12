@@ -1,0 +1,34 @@
+package com.sublunar.lobuz.source
+
+import com.sublunar.lobuz.source.local.LocalPlaylists
+import com.sublunar.lobuz.data.MusicSource
+import com.sublunar.lobuz.data.SourceKind
+import com.sublunar.lobuz.source.local.LocalLibrary
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+
+/**
+ * Which sources are music on this phone, and what the screens and the scan
+ * read off it. Nothing here asks LightOS anything: only names are read.
+ */
+class PhoneLibraryTest {
+
+    private fun source(kind: SourceKind) = MusicSource(id = "s", kind = kind, name = "Source")
+
+    @Test
+    fun `only the phone's own music is a phone library, and only it has no server`() {
+        assertEquals(listOf(SourceKind.LOCAL), SourceKind.entries.filter { source(it).phoneLibrary != null })
+        assertEquals(listOf(SourceKind.LOCAL), SourceKind.entries.filterNot { source(it).hasServer })
+    }
+
+    @Test
+    fun `its one library is the phone itself`() {
+        assertEquals("Lobuz/Music", source(SourceKind.LOCAL).phoneLibrary!!.label)
+    }
+
+    @Test
+    fun `its playlists are the m3u8 files`() {
+        assertSame<PhonePlaylists>(LocalPlaylists, LocalLibrary.playlists)
+    }
+}

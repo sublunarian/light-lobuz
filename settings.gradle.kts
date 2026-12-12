@@ -29,7 +29,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "light-amp"
+rootProject.name = "lobuz"
 
 // Light's SDK is the `light-sdk` submodule, used exactly as Light publishes it.
 val sdkDir = file("light-sdk")

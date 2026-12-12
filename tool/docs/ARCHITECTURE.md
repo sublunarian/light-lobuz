@@ -1,6 +1,6 @@
 # How it fits together
 
-About 38,000 lines in `com.sublunar.amp`. If you're looking for where something
+About 38,000 lines in `com.sublunar.lobuz`. If you're looking for where something
 lives, start here.
 
 ```
@@ -113,7 +113,7 @@ covers and downloads have to tell a phone file from a server's track whichever
 source is being browsed.
 
 **`PlaybackController`** owns the player, the queue, position and duration,
-and keeps that state on Main. Amp keeps the whole queue; the player holds a
+and keeps that state on Main. Lobuz keeps the whole queue; the player holds a
 window of it (`playback/QueueWindow.kt`: at most `PLAYER_WINDOW` rows,
 `WINDOW_BEHIND` of them before the playing one), which slides with `replaceMediaItems` as
 playback nears an edge (`keepWindowAround`) and is rebuilt around a jump outside
@@ -144,7 +144,7 @@ constants (log tag, whether the far end reports its own plays, whether it needs
 the LAN), so nothing builds an output to ask. DLNA is one, in
 `playback/output/dlna` — discovery, the SOAP calls (`DlnaCast`), the cast
 (`DlnaOutput`) and its poll's pure decision (`CastWatch`) — listed in
-`Outputs`, Amp's own code rather than an SDK patch. A speaker is never given the
+`Outputs`, Lobuz's own code rather than an SDK patch. A speaker is never given the
 server's address, which has the login in it and would cross the network in plain
 text: it fetches from `SpeakerRelay`, a door on this phone open to that speaker
 alone for as long as the cast lasts, which passes on what it asks unchanged. A cast remembers its format
@@ -174,7 +174,7 @@ While an output has the sound, the phone's own player plays a **stand-in**
 and kept at its place and play state. The media session belongs to that player,
 so a launcher's controls, Bluetooth buttons and LightOS see what the output is
 doing, and a press that reaches the stand-in is passed on to the output. Playing,
-it also keeps the media service in the foreground, so Android doesn't freeze Amp
+it also keeps the media service in the foreground, so Android doesn't freeze Lobuz
 while it casts with its screen closed. The queue stays the controller's alone
 until the sound comes back, when it goes back into the player.
 
@@ -186,7 +186,7 @@ library loads; its tab bar is `Navbar.kt` and its search `LibrarySearch.kt`.
 `LibraryNav` holds the navigation state screens share, because
 the tab bar is visible on nested pages and a screen three levels deep still has
 to be able to select a tab; opening search or a new playlist goes through
-`Nav.kt` too. Every pushed page is an `AmpScreen`, which sends the volume keys
+`Nav.kt` too. Every pushed page is an `LobuzScreen`, which sends the volume keys
 to the speaker while casting (`BootScreen` does its own). The player keeps its
 queue and lyrics in `NowPlayingQueue.kt` and `NowPlayingLyrics.kt`; every
 format choice is one `FormatPickerScreen` (its `FormatSlot`: Wi-Fi, cellular,
@@ -311,7 +311,7 @@ for a speaker comes through the wall like everything else.
 outside `source/<kind>/` names that package, except `Providers.kt` (its provider
 only) and the listed allowances, each saying what removes it. It also fails
 when shared code names a kind's `SourceKind` constant: ask the provider
-instead. Kotlin's `internal` can't do this, because Amp is one module.
+instead. Kotlin's `internal` can't do this, because Lobuz is one module.
 
 **Conditional composable calls stop subscribing.** A `collectAsState` behind an
 `&&` or inside an `if` silently stops triggering recomposition. Read
@@ -348,13 +348,13 @@ only `src/main/{kotlin,java,res,assets}`, `build.gradle.kts` and
 without the files the auto-migrations are generated from. The asset packager is
 told to leave them out of the APK.
 
-**`Icons` in `ui/components` is Amp's own.** The Material glyphs are vendored in
+**`Icons` in `ui/components` is Lobuz's own.** The Material glyphs are vendored in
 `MaterialGlyphs.kt`, because `material-icons-extended` isn't in the store
 builder's offline cache. To add one, list it in `MaterialGlyphsTest` with `null`;
 the failure prints the source to paste.
 
 **The store build is one command away.** `scripts/store-build-check.sh` builds
-Amp the way Light will — pristine SDK, their extractor, their flags — and lists
+Lobuz the way Light will — pristine SDK, their extractor, their flags — and lists
 what stops it. New code shouldn't add to that list.
 
 ## Units
