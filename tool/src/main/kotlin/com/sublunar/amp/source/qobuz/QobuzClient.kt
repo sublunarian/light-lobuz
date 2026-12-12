@@ -667,7 +667,7 @@ class QobuzClient(
         /** The most songs a radio request names as heard: the latest of them. */
         private const val RADIO_EXCLUDED = 200
         private const val FAVORITES_FRESH_MS = 60_000L
-        private const val SOFTWARE_VERSION = "AmpQ"
+        private const val SOFTWARE_VERSION = "Lobuz"
         private const val REPORT_START = "track/reportStreamingStart"
         private const val REPORT_END = "track/reportStreamingEndJson"
         private val COVER_SIZES = listOf(230, 600)

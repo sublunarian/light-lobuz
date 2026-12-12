@@ -455,14 +455,14 @@ class SourceDetailScreen(
                             // without the network.
                             confirm(
                                 if (local) {
-                                    "Are you sure you want to remove ${source.name} from AmpQ?"
+                                    "Are you sure you want to remove ${source.name} from Lobuz?"
                                 } else {
                                     "Are you sure you want to log out of ${source.name}?"
                                 },
                                 detail = if (local) {
                                     "The music files stay on this phone."
                                 } else {
-                                    "This removes it from AmpQ and deletes all of its downloads from this phone."
+                                    "This removes it from Lobuz and deletes all of its downloads from this phone."
                                 },
                             ) {
                                 App.removeSource(source)

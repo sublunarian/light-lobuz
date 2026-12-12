@@ -392,7 +392,7 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // A line higher than its place in the column; the rest stays put.
-                    AppText("AMPQ", pxSp(LightType.HEADING_PX), modifier = Modifier.offset(y = -px(LightType.DETAIL_LINE_PX)))
+                    AppText("LOBUZ", pxSp(LightType.HEADING_PX), modifier = Modifier.offset(y = -px(LightType.DETAIL_LINE_PX)))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AppText("by sublunarian", pxSp(BYLINE_PX), dim = true)
                         AppText("Version ${BuildConfig.VERSION_NAME}", pxSp(LightType.DETAIL_PX), dim = true)
