@@ -2375,6 +2375,7 @@ class PlaybackController(
     private fun setQueue(tracks: List<Track>, startIndex: Int, how: String) {
         val p = player ?: return
         settleRestartCopy()
+        queueRadio.resume()
         queueBuilt(tracks.size, how)
         _queue.value = tracks
         // The order shuffle would go back to is the last queue's, not this one's.
@@ -2664,6 +2665,7 @@ class PlaybackController(
             return
         }
         val droppedIds = q.drop(cur + 1).map { it.id }
+        queueRadio.resume()
         rearrange(q.take(cur + 1) + tracks, cur)
         _queueName.value = name
         remote?.queueEdited(QueueEdit.UpcomingReplaced(droppedIds, tracks.map { it.id }))
@@ -2710,8 +2712,12 @@ class PlaybackController(
         }
     }
 
-    /** Drop everything after the track playing: it stays, and what came before it. */
+    /**
+     * Drop everything after the track playing: it stays, and what came before
+     * it, and the queue ends with it — no songs follow it, a radio's included.
+     */
     fun clearUpcoming() {
+        queueRadio.end()
         editQueue { q ->
             val from = _index.value + 1
             if (from !in q.indices) return@editQueue null

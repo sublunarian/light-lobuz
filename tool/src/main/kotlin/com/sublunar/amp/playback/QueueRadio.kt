@@ -18,7 +18,8 @@ import kotlinx.coroutines.withContext
  * queue's last song starts playing, songs like its last few are added after
  * it, so playback runs on into them with no gap. Not under repeat, which never
  * runs out. Asked once per queue, so a radio with nothing to offer isn't
- * asked again until the queue changes.
+ * asked again until the queue changes; not at all after Clear Queue, which
+ * means the song playing is the last (see [end]).
  */
 internal class QueueRadio(
     private val scope: CoroutineScope,
@@ -34,11 +35,24 @@ internal class QueueRadio(
 ) {
     private var askedFor: List<Track>? = null
 
+    /** Set by Clear Queue: the queue ends with the song playing, nothing after it, until another starts. */
+    private var ended = false
+
+    /** Nothing follows the song playing, a radio's songs included, until [resume]. */
+    fun end() {
+        ended = true
+    }
+
+    /** A new queue or a radio started: it runs on again once it runs out. */
+    fun resume() {
+        ended = false
+    }
+
     fun follow(bound: Job) {
         scope.launch(bound + Dispatchers.Main) {
             combine(queue, index, isPlaying, repeatMode) { q, i, playing, repeat ->
                 q.takeIf { playing && repeat == RepeatMode.OFF && q.isNotEmpty() && i == q.lastIndex }
-            }.collect { q -> if (q != null && q !== askedFor && allowed()) ask(q, bound) }
+            }.collect { q -> if (q != null && q !== askedFor && !ended && allowed()) ask(q, bound) }
         }
     }
 
@@ -54,7 +68,7 @@ internal class QueueRadio(
                 emptyList()
             }
             // The queue changed while it asked: what was found follows a queue no longer playing.
-            if (radio.isEmpty() || queue.value !== q) return@launch
+            if (radio.isEmpty() || queue.value !== q || ended) return@launch
             Log.i(TAG, "radio after the queue: ${radio.size} songs added")
             append(radio)
         }
