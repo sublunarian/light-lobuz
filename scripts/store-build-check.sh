@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build Lobuz the way Light's store builder would, and say what stops it.
+# Build Amp the way Light's store builder would, and say what stops it.
 #
 #   scripts/store-build-check.sh                 quick: pristine SDK + extracted tool
 #   scripts/store-build-check.sh --offline       strict: only Light's warmed
@@ -21,7 +21,7 @@
 # the compile errors by file and by symbol.
 #
 # --offline repeats the image's warm-up too: the pristine SDK's sample tool is
-# built into a Gradle home of its own, and Lobuz is then built against that home
+# built into a Gradle home of its own, and Amp is then built against that home
 # with the network off: the builder without its proxy. A dependency on the
 # plugin's allow-list missing from that cache would come through the proxy in
 # Light's real build, so a miss here is a warning, not a verdict.

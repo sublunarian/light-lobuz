@@ -112,7 +112,7 @@ kotlin {
 dependencies {
     implementation(project(":sdk:client"))
 
-    // The Material icons Lobuz draws are vendored in ui/components/MaterialGlyphs.kt
+    // The Material icons Amp draws are vendored in ui/components/MaterialGlyphs.kt
     // rather than taken from material-icons-extended: that artifact is on Light's
     // allow-list but not in their store builder's offline cache.
 

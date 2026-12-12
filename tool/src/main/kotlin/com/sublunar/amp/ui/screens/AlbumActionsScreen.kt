@@ -1,0 +1,117 @@
+package com.sublunar.amp.ui.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.sublunar.amp.App
+import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.among
+import com.sublunar.amp.ui.components.ActionList
+import com.sublunar.amp.ui.components.CenteredNote
+import com.sublunar.amp.ui.components.ListScreen
+import com.sublunar.amp.ui.components.TextRow
+import com.thelightphone.sdk.SealedLightActivity
+import kotlinx.coroutines.launch
+
+/** An album's actions, from a long-press or its page's menu: like it, play, queue or add it whole, rate, download, go to the artist. */
+class AlbumActionsScreen(
+    sealed: SealedLightActivity,
+    private val albumId: String,
+    /** The artist page this was opened on: no Go to Artist where it would go there. */
+    private val onArtistPage: String? = null,
+    /** Opened from the album page's corner, where the tabs' layout offers Settings as a list's More page does. */
+    private val fromAlbumPage: Boolean = false,
+    /** Opened under Downloaded: its downloaded songs only, but for the download row — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
+) : AmpScreen<Unit>(sealed), LinkingMenu {
+
+    @Composable
+    override fun Content() {
+        val source by App.source.collectAsState()
+        val albums by App.library.albums.collectAsState()
+        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
+        var tracks by remember(albumId) { mutableStateOf<List<Track>?>(null) }
+        LaunchedEffect(albumId) { tracks = App.library.getAlbumTracks(albumId) }
+        val whole = tracks.orEmpty()
+        val list = whole.among(downloadedIdsIf(downloaded))
+
+        ListScreen(
+            onBack = { goBack() },
+            title = album?.title ?: "Album",
+            headingRows = true,
+            // Held in a list, it holds more; from the album page's header, it is a More menu.
+            sevenRows = !fromAlbumPage,
+        ) {
+            // Nothing until the songs are known, as on a playlist's menu: rows
+            // that need them would arrive late and push the rest down.
+            if (tracks == null) {
+                CenteredNote("Loading…")
+                return@ListScreen
+            }
+            ActionList {
+                if (album != null && source.supportsRatings) {
+                    RatingRow(album.id, album.rating, isAlbum = true)
+                }
+                if (album != null && source.supportsLikes) {
+                    TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
+                        App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
+                        goBack()
+                    }
+                }
+                // The album's own page plays from its first track already.
+                PlayRows(list, play = !fromAlbumPage, fromDownloads = downloaded)
+                QueueRows(list)
+                if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
+                DownloadRows(source, whole, "Download Album")
+                if (album != null && album.artist.isNotBlank() && album.artist != onArtistPage) {
+                    TextRow(title = "Go to Artist") {
+                        openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The album page's "+" sheet: the record liked, and its [songs] to a
+ * playlist or [whole] to the phone. The queue is its long-press sheet's.
+ */
+class AlbumAddScreen(
+    sealed: SealedLightActivity,
+    private val albumId: String,
+    private val songs: List<Track>,
+    private val whole: List<Track>,
+    /** The page's own card, for a catalogue's record the library hasn't got. */
+    private val known: Album? = null,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val source by App.source.collectAsState()
+        val albums by App.library.albums.collectAsState()
+        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } ?: known }
+        val liked = album != null && App.library.favoriteRule.collectAsState().value.of(album)
+
+        ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
+            ActionList {
+                if (album != null && source.supportsRatings) {
+                    RatingRow(album.id, album.rating, isAlbum = true)
+                }
+                if (album != null && source.supportsLikes) {
+                    TextRow(title = if (liked) "Unlike Album" else "Like Album") {
+                        App.scope.launch { App.library.setAlbumLiked(album, !liked) }
+                        goBack()
+                    }
+                }
+                AddToPlaylistRow(songs.map { it.id }) { goBack() }
+                DownloadRows(source, whole, "Download Album")
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-# Lobuz
+# AmpQobuz
 
 An unofficial Light Phone III tool that plays your Qobuz favorites and
 playlists. It is a version of [Amp](https://github.com/sublunarian/light-amp)
