@@ -24,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -385,8 +387,8 @@ private fun ShelfTile(
 }
 
 /**
- * A release's name and second line where its cover would be, centred down a
- * box the cover's size: the name wraps, a word too long for the width broken
+ * A release's name and second line where its cover would be, centred in a
+ * box the cover's size, down and across: the name wraps, a word too long for the width broken
  * with a hyphen, and as many lines as the box holds.
  */
 @Composable
@@ -399,13 +401,18 @@ private fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
         val room = cell.toPx() - if (subtitle.isEmpty()) 0f else subStyle.lineHeight.toPx()
         (room / titleStyle.lineHeight.toPx()).toInt().coerceAtLeast(1)
     }
-    Column(Modifier.size(cell), verticalArrangement = Arrangement.Center) {
+    Column(
+        Modifier.size(cell),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         AppText(
             rememberHyphenated(title, titleStyle, widthPx),
             pxSp(ROW_TITLE_PX),
             lineHeight = pxSp(ROW_TITLE_LINE_PX),
             role = TextRole.Fine,
             maxLines = lines,
+            align = TextAlign.Center,
         )
         if (subtitle.isNotEmpty()) {
             AppText(
@@ -415,6 +422,7 @@ private fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
                 role = TextRole.Detail,
                 dim = true,
                 maxLines = 1,
+                align = TextAlign.Center,
             )
         }
     }
