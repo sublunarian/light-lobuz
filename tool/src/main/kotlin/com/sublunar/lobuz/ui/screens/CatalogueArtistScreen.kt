@@ -199,9 +199,8 @@ class CatalogueArtistScreen(
                             item(key = "shelf-${section.key ?: section.title}") {
                                 Column {
                                     ShelfHeading(section.title) { openSection(section) }
-                                    // Critics' picks larger, one and a half across, as Qobuz's app shows them;
-                                    // without covers, names as every other row has them.
-                                    val across = if (section === shown.awarded && !coversHidden) AWARDED_ACROSS else SHELF_ACROSS
+                                    // Critics' picks larger, one and a half across, as Qobuz's app shows them.
+                                    val across = if (section === shown.awarded) AWARDED_ACROSS else SHELF_ACROSS
                                     Shelf(section.albums, key = { it.id }, across = across, artless = coversHidden) { album, cell ->
                                         ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
                                             openAlbum(album.id, Parent.Here)
