@@ -49,7 +49,6 @@ import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.sublunar.amp.data.CatalogueHit
 
 /**
  * An artist in the library, as Qobuz's app opens one from it: their photo,
@@ -105,12 +104,8 @@ class CatalogueLibraryArtistScreen(
                 header = {
                     AppHeader(
                         onBack = { goBack() },
-                        // The glass stays while the name above shows; the title comes in as it goes.
-                        titleContent = {
-                            LibrarySearchTitle(name, titleShown = nameScrolledAway) {
-                                searchLibrary(tracks.map { CatalogueHit.OfTrack(it) } + releases.map { CatalogueHit.OfRelease(it) })
-                            }
-                        },
+                        title = name,
+                        titleShown = nameScrolledAway,
                         rightAction = shown?.let {
                             HeaderAction(if (followed) HowToRegSymbol else PersonAddSymbol) { follow(!followed) }
                         },
