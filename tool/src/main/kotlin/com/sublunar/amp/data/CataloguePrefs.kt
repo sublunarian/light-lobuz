@@ -33,16 +33,7 @@ object CataloguePrefs {
         state.value = runCatching {
             file?.takeIf { it.exists() }?.readText()?.let { serverJson.decodeFromString(SERIALIZER, it) }
         }.onFailure { Log.w("AmpLife", "Lobuz choices unread: ${it.logName()}") }.getOrNull().orEmpty()
-        // ONE-SHOT, out again once installed: the dropped home and search tests' choices.
-        val retired = state.value.keys.filter { it in RETIRED || it.startsWith("home.sort.") || it.startsWith("home.view.") }
-        if (retired.isNotEmpty()) {
-            state.value = state.value - retired.toSet()
-            runCatching { file?.writeText(serverJson.encodeToString(SERIALIZER, state.value)) }
-            Log.i("AmpLife", "Lobuz choices: ${retired.size} retired")
-        }
     }
-
-    private val RETIRED = setOf("home.test", "home.chips", "home.picked", "search.switch")
 
     fun set(key: String, value: String) {
         state.update { it + (key to value) }
