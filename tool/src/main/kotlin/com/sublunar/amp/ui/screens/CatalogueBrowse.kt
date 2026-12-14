@@ -195,8 +195,8 @@ fun <T> LazyListScope.catalogueGrid(
     }
 }
 
-/** Three across. */
-const val GRID_ACROSS = 3
+/** Two across: three left a name too little room. */
+const val GRID_ACROSS = 2
 
 /** Between one row of the grid and the next. */
 private const val GRID_ROW_GAP_PX = 44
