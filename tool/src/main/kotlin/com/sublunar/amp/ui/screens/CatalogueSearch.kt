@@ -280,7 +280,7 @@ internal fun SimpleLightScreen<*>.holdPlaylist(playlist: Playlist) {
  * rest grey, sliding sideways where the screen is too narrow for all five.
  */
 @Composable
-private fun FilterRow(selected: CatalogueFilter, onPick: (CatalogueFilter) -> Unit) {
+internal fun FilterRow(selected: CatalogueFilter, onPick: (CatalogueFilter) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

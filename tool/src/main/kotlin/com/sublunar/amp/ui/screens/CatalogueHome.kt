@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.data.CatalogueFilter
 import com.thelightphone.sdk.ui.LightBarButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -472,19 +473,24 @@ private fun HomeSearchRow() {
 /**
  * The library's search: all of it, by title, or a song's or release's by its
  * artist, narrowed by the chips over it — any number at once, as on the home.
+ * With the switch test on, Qobuz's own filter row instead, the one chosen kept
+ * across the switch, so switching changes only the results.
  */
 @Composable
 internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) {
     val data by CatalogueHomeState.searchData.collectAsState()
     val picked by CatalogueHomeState.searchPicked.collectAsState()
+    val switched = searchSwitchShown()
+    val filter by CatalogueResults.filter.collectAsState()
     val prefs by CataloguePrefs.values.collectAsState()
     val chips = remember(prefs[HOME_CHIPS]) { chipLayout(prefs[HOME_CHIPS]).let { (order, shown) -> order.filter { it in shown } } }
     val wanted = query.trim().lowercase()
-    val found = remember(wanted, data, picked) {
+    val found = remember(wanted, data, picked, switched, filter) {
         if (wanted.isEmpty()) {
             emptyList()
         } else {
-            data?.matching(picked).orEmpty().filter { entry ->
+            val pool = if (switched) data?.matching(emptySet()).orEmpty().filter { it.fits(filter) } else data?.matching(picked).orEmpty()
+            pool.filter { entry ->
                 val byWho = entry.chip == HomeChip.TRACKS || entry.chip == HomeChip.RELEASES
                 wanted in entry.title.lowercase() || (byWho && wanted in entry.subtitle.lowercase())
             }
@@ -492,9 +498,13 @@ internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) 
     }
     val tracks = found.mapNotNull { (it.hit as? CatalogueHit.OfTrack)?.track }
     Column(Modifier.fillMaxSize()) {
-        ChipRow(chips, picked, dimmed = emptySet(), onChip = { chip ->
-            CatalogueHomeState.searchPicked.value = if (chip in picked) picked - chip else picked + chip
-        }, onEdit = null)
+        if (switched) {
+            FilterRow(filter) { CatalogueResults.filter.value = it }
+        } else {
+            ChipRow(chips, picked, dimmed = emptySet(), onChip = { chip ->
+                CatalogueHomeState.searchPicked.value = if (chip in picked) picked - chip else picked + chip
+            }, onEdit = null)
+        }
         Box(Modifier.weight(1f)) {
             when {
                 wanted.isEmpty() -> Unit
@@ -519,6 +529,15 @@ internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) 
             }
         }
     }
+}
+
+/** Whether an entry is of [filter]'s kind: Top Results, all of them. */
+private fun HomeEntry.fits(filter: CatalogueFilter): Boolean = when (filter) {
+    CatalogueFilter.TOP -> true
+    CatalogueFilter.ARTISTS -> chip == HomeChip.ARTISTS
+    CatalogueFilter.RELEASES -> chip == HomeChip.RELEASES
+    CatalogueFilter.TRACKS -> chip == HomeChip.TRACKS
+    CatalogueFilter.PLAYLISTS -> chip == HomeChip.PLAYLISTS
 }
 
 /** The whole library as its search reads it, from [home] and what is on the phone now. */
