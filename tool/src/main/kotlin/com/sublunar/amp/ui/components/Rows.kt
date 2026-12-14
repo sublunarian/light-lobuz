@@ -47,6 +47,8 @@ import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.ui.CANVAS_W_PX
 import com.sublunar.amp.ui.LightType
+import com.sublunar.amp.ui.LocalDimTextAlpha
+import com.sublunar.amp.ui.LocalGreyText
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -149,8 +151,10 @@ fun TrackRow(
     keepSubtitleLine: Boolean = false,
     /** Off whatever the switch says, where a list never shows covers: an artist's Popular preview. */
     artworkHidden: Boolean = App.hideListArtwork.collectAsState().value,
+    /** A liked song: a filled heart at the start of its second line, as Qobuz's app marks one. */
+    heart: Boolean = false,
 ) {
-    val oneLine = subtitle.isBlank() && !keepSubtitleLine && artworkHidden && selected == null
+    val oneLine = subtitle.isBlank() && !heart && !keepSubtitleLine && artworkHidden && selected == null
     val underTitle = subtitle.isNotBlank() || keepSubtitleLine
     val type = ROW_TYPE
     val big = tall && !artworkHidden
@@ -181,7 +185,8 @@ fun TrackRow(
         }
         Column(modifier = Modifier.weight(1f)) {
             RowTitle(title, type = type)
-            if (subtitle.isNotBlank()) RowSubtitle(subtitle, type)
+            if (heart) HeartedSubtitle(subtitle, type)
+            else if (subtitle.isNotBlank()) RowSubtitle(subtitle, type)
             else if (keepSubtitleLine) Spacer(Modifier.height(px(type.subLinePx)))
         }
         trailing?.invoke()
@@ -204,6 +209,33 @@ private fun RowTitle(
         maxLines = maxLines,
         modifier = modifier,
         onTextLayout = { onLines(it.lineCount) },
+    )
+}
+
+/** [text] after a filled heart. */
+@Composable
+private fun HeartedSubtitle(text: String, type: RowType) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(px(type.subLinePx)),
+    ) {
+        LikedHeart(type.subPx)
+        if (text.isNotBlank()) {
+            Spacer(Modifier.width(px(type.subPx / 4)))
+            RowSubtitle(text, type)
+        }
+    }
+}
+
+/** A liked song's filled heart, beside a line of [textPx] type, as grey or as faint as its words. */
+@Composable
+private fun LikedHeart(textPx: Int) {
+    val grey = LocalGreyText.current
+    AppIcon(
+        HeartFilledSymbol,
+        size = px(textPx * 3 / 4),
+        tint = if (grey) LightThemeTokens.colors.contentSecondary else LightThemeTokens.colors.content,
+        modifier = if (grey) Modifier else Modifier.alpha(LocalDimTextAlpha.current),
     )
 }
 
@@ -593,6 +625,8 @@ fun NumberedRow(
     numberColumn: Dp,
     /** Set in under a heading, the number column starting [LIST_LEAD_PX] in: an album's discs, each headed. */
     indented: Boolean = false,
+    /** A liked song: a filled heart before its length, as Qobuz's app marks one. */
+    heart: Boolean = false,
 ) {
     // A long title wraps, the row growing a title line for each line past the
     // first, the air above and below its lines as a one-line title's.
@@ -672,15 +706,20 @@ fun NumberedRow(
                     modifier = Modifier.padding(start = lead),
                 )
             }
-            AppText(
-                detail,
-                pxSp(NUMBERED_SUB_PX),
-                lineHeight = pxSp(NUMBERED_SUB_LINE_PX),
-                dim = true,
-                maxLines = 1,
-                exact = true,
-                modifier = Modifier.padding(start = lead),
-            )
+            Row(Modifier.padding(start = lead), verticalAlignment = Alignment.CenterVertically) {
+                if (heart) {
+                    LikedHeart(NUMBERED_SUB_PX)
+                    Spacer(Modifier.width(px(NUMBERED_SUB_PX / 4)))
+                }
+                AppText(
+                    detail,
+                    pxSp(NUMBERED_SUB_PX),
+                    lineHeight = pxSp(NUMBERED_SUB_LINE_PX),
+                    dim = true,
+                    maxLines = 1,
+                    exact = true,
+                )
+            }
         }
     }
 }

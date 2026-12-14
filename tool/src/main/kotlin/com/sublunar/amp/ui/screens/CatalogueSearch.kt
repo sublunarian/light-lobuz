@@ -206,6 +206,8 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
     modifier: Modifier = Modifier,
     /** Where an artist opens, when not their catalogue page. */
     onArtist: ((CatalogueArtist) -> Unit)? = null,
+    /** Which songs have a heart on their row: liked ones, in the lists Qobuz's app marks them in. */
+    heart: (Track) -> Boolean = { false },
     onTrack: (Track) -> Unit,
 ) {
     when (hit) {
@@ -240,6 +242,7 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             subtitle = listOfNotNull("Track".takeIf { kind }, hit.track.artist).joinToString(" · "),
             coverArtId = hit.track.coverArtId,
             modifier = modifier,
+            heart = heart(hit.track),
             onClick = { onTrack(hit.track) },
             onLongClick = { go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },
         )

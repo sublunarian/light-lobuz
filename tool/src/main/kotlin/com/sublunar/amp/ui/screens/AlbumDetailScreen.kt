@@ -119,6 +119,7 @@ class AlbumDetailScreen(
         }
 
         val selection = rememberSelection(place)
+        val songLiked = rememberSongLiked()
         // A row above the tracks only where there is a card: an album opened
         // from a playlist or a radio track can be missing from the album list.
         val card = album?.takeIf { !selection.active }
@@ -266,6 +267,7 @@ class AlbumDetailScreen(
                                 numberColumn = numberColumn,
                                 // Each disc or work its own list under its heading.
                                 indented = headed,
+                                heart = songLiked(track),
                                 onClick = {
                                     if (selection.active) {
                                         selection.toggle(track.id)

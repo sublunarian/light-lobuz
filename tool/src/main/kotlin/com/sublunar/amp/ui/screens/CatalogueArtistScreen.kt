@@ -144,6 +144,7 @@ class CatalogueArtistScreen(
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= takesOverPx }
         }
         val followed = title in App.library.likedArtistNames.collectAsState().value
+        val songLiked = rememberSongLiked()
         val coversHidden by App.hideListArtwork.collectAsState()
         val photosHidden by App.hideArtistImages.collectAsState()
 
@@ -183,6 +184,7 @@ class CatalogueArtistScreen(
                                     title = track.title,
                                     subtitle = track.album,
                                     coverArtId = track.coverArtId,
+                                    heart = songLiked(track),
                                     onClick = { playFromRow(shown.topTracks, index) },
                                     onLongClick = { go { TrackActionsScreen(it, track.id, known = track) } },
                                 )
@@ -676,7 +678,7 @@ class CatalogueTracksScreen(
     sealed: SealedLightActivity,
     title: String,
     tracks: List<Track>,
-) : CatalogueListScreen(sealed, "tracks:${tracks.firstOrNull()?.id}", title, emptyNote = "No tracks", load = {
+) : CatalogueListScreen(sealed, "tracks:${tracks.firstOrNull()?.id}", title, emptyNote = "No tracks", hearts = true, load = {
     tracks.map { CatalogueHit.OfTrack(it) }
 })
 
@@ -704,6 +706,8 @@ open class CatalogueListScreen(
     private val key: String,
     private val title: String,
     private val emptyNote: String,
+    /** Liked songs marked, as Qobuz's app marks them in an artist's Most Popular. */
+    private val hearts: Boolean = false,
     private val load: suspend CatalogueServer.() -> List<CatalogueHit>,
 ) : AmpScreen<Unit>(sealed) {
 
@@ -738,9 +742,10 @@ open class CatalogueListScreen(
                 shown.isEmpty() -> EmptyState(emptyNote)
                 else -> {
                     val tracks = shown.filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
+                    val songLiked = rememberSongLiked()
                     ScrollableList(state = listState) {
                         items(shown, key = { it.key }) { hit ->
-                            CatalogueHitRow(hit, kind = false) { track ->
+                            CatalogueHitRow(hit, kind = false, heart = { hearts && songLiked(it) }) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }

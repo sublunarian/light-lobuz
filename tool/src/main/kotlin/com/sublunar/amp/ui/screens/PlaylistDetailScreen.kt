@@ -265,6 +265,7 @@ class PlaylistDetailScreen(
         val drag = rememberDragReorderState<String>()
         val rowPx = with(LocalDensity.current) { px(ROW_H_PX).toPx() }
         val downloaded by App.library.downloadedTrackIds.collectAsState()
+        val songLiked = rememberSongLiked()
         val headerCount = if (editing) 0 else 1
         val listState = rememberListAnchor("playlist:$playlistId", headerCount)
         val orderedKeys = remember(list) { list.map { it.key } }
@@ -311,6 +312,7 @@ class PlaylistDetailScreen(
                             title = track.title,
                             subtitle = track.artist,
                             coverArtId = track.coverArtId,
+                            heart = songLiked(track),
                             modifier = Modifier
                                 .onGloballyPositioned { drag.rowCoords[entry.key] = it }
                                 // Real row goes invisible; DragOverlay draws the floating stand-in.
