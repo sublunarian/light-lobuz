@@ -152,7 +152,8 @@ class QobuzClient(
             playlists += page.items
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
-        return playlists
+        // Once each: a playlist just made can come back twice, and a list keyed by id can't show a repeat.
+        return playlists.distinctBy { it.id }
     }
 
     override suspend fun getPlaylistTracks(id: String): List<Track> =
