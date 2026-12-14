@@ -549,17 +549,18 @@ fun CatalogueSearchSwitchToggle() {
 }
 
 /**
- * The search page's foot, with the switch test on: which search this is, in
- * the middle, and the switch between them at the right. Qobuz's first.
+ * The search page's footer, with the switch test on, where the library's bar
+ * is: the search button, saying which search this is (a tap types again), and
+ * in Now Playing's place the switch between them. Qobuz's first.
  */
 @Composable
-internal fun CatalogueSearchFooter() {
+internal fun CatalogueSearchFooter(onSearch: () -> Unit) {
     if (!searchSwitchShown()) return
     val library by CatalogueHomeState.searching.collectAsState()
     val flip = { if (library) CatalogueHomeState.searching.value = false else prepareLibrarySearch() }
     ActionBar(
         centre = {
-            Box(Modifier.appClickable(onClick = flip).padding(px(SWITCH_LABEL_PAD_PX))) {
+            Box(Modifier.appClickable(onClick = onSearch).padding(px(SWITCH_LABEL_PAD_PX))) {
                 AppText(
                     if (library) "SEARCH LIBRARY" else "SEARCH QOBUZ",
                     pxSp(LightType.DETAIL_PX),

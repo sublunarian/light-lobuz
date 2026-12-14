@@ -229,8 +229,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
                 ListScrollBar(listState)
             }
         }
-        // Lobuz: the switch test's foot, Qobuz's search or the library's.
-        if (catalogue) CatalogueSearchFooter()
         if (typing) {
             // Return puts the keyboard away to show the results, "No results"
             // included (nothing typed too), so the bar is back to choose from.
@@ -238,6 +236,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
                 LibraryNav.typing.value = false
             }
         }
+        // Lobuz: the switch test's footer, in the bar's place: which search, and the switch.
+        if (catalogue) CatalogueSearchFooter(onSearch = backToTyping)
     }
 }
 
