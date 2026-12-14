@@ -52,13 +52,15 @@ import kotlinx.coroutines.launch
  * An artist in the library, as Qobuz's app opens one from it: their photo,
  * name and the way to their whole page; then the tracks of theirs added, and
  * the releases added, two across. Following them is the corner's: a person
- * ticked while followed, a person with a plus while not.
+ * ticked while followed, a person with a plus while not. A [label] the same,
+ * with what was added on it.
  */
 class CatalogueLibraryArtistScreen(
     sealed: SealedLightActivity,
     private val id: String,
     private val name: String,
     private val imageId: String?,
+    private val label: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
     private val library = mutableStateOf<CatalogueLibrary?>(null)
@@ -79,9 +81,10 @@ class CatalogueLibraryArtistScreen(
             }
         }
         val shown = library.value
-        val tracks = remember(shown) { shown?.tracks?.filter { id in shown.artistsOf["tr-${it.id}"].orEmpty() }.orEmpty() }
-        val releases = remember(shown) { shown?.releases?.filter { id in shown.artistsOf["al-${it.id}"].orEmpty() }.orEmpty() }
-        val followed = shown?.following?.any { it.key == "ar-$id" } == true
+        fun CatalogueLibrary.ours(key: String) = if (label) labelOf[key] == id else id in artistsOf[key].orEmpty()
+        val tracks = remember(shown) { shown?.tracks?.filter { shown.ours("tr-${it.id}") }.orEmpty() }
+        val releases = remember(shown) { shown?.releases?.filter { shown.ours("al-${it.id}") }.orEmpty() }
+        val followed = shown?.following?.any { it.key == (if (label) "lb-$id" else "ar-$id") } == true
         val listState = rememberListAnchor("library-artist:$id")
         var nameBottomPx by remember(id) { mutableStateOf(Int.MAX_VALUE) }
         val photo = rememberCataloguePhoto(name, imageId)
@@ -111,8 +114,12 @@ class CatalogueLibraryArtistScreen(
                     item(key = "name") {
                         Column {
                             ArtistNameCard(name, photo, inList = true) { nameBottomPx = it }
-                            CenteredLine("Artist", dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
-                            ArtistPageLink { openCatalogueArtist(id, name) }
+                            CenteredLine(if (label) "Label" else "Artist", dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
+                            if (label) {
+                                ArtistPageLink("Go to label page") { openCatalogueLabel(id, name) }
+                            } else {
+                                ArtistPageLink { openCatalogueArtist(id, name) }
+                            }
                         }
                     }
                     when {
@@ -142,7 +149,21 @@ class CatalogueLibraryArtistScreen(
     }
 
     private fun follow(follow: Boolean) {
-        App.scope.launch { App.library.setArtistLiked(name, follow) }
+        App.scope.launch {
+            if (label) {
+                val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch
+                try {
+                    catalogue.followLabel(id, follow)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("AmpSync", "label follow failed: ${e.logName()}")
+                    App.tell("Qobuz didn't answer")
+                }
+            } else {
+                App.library.setArtistLiked(name, follow)
+            }
+        }
     }
 }
 

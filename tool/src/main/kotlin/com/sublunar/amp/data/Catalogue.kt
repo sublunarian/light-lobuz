@@ -125,6 +125,15 @@ interface CatalogueServer {
 
     suspend fun catalogueLabel(id: String): CatalogueProfile
 
+    /** All of a label's releases in one of its page's sections, by the section's key. */
+    suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> = emptyList()
+
+    /** All of the catalogue's playlists of a label. */
+    suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> = emptyList()
+
+    /** Follow a label, or stop following it. */
+    suspend fun followLabel(id: String, follow: Boolean) {}
+
     /** The catalogue's id for an artist a song or album names; null when it has none by that name. */
     suspend fun catalogueArtistId(name: String): String?
 

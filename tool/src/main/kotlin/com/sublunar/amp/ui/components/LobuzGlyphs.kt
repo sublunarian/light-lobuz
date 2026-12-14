@@ -18,6 +18,9 @@ val PersonAddSymbol: ImageVector by lazy { symbol960("PersonAddSymbol", PERSON_A
 /** Material Symbols' `favorite`, filled, at weight 300: a liked song's mark at the start of its second line, as Qobuz's app marks one. */
 val HeartFilledSymbol: ImageVector by lazy { symbol960("HeartFilledSymbol", HEART_FILLED_PATH) }
 
+/** Material Symbols' `label` at weight 300, enlarged as the star is: Labels on the library home. */
+val LabelSymbol: ImageVector by lazy { symbol960("LabelSymbol", LABEL_PATH, inset = 70f) }
+
 private fun symbol960(name: String, path: String, inset: Float = 0f): ImageVector =
     ImageVector.Builder(
         name = name,
@@ -38,3 +41,5 @@ private const val HEART_FILLED_PATH =
         "q0-85.15 57.42-142.58Q214.85-834 300-834q52.38 0 99 24.5t81 70.27q34.38-45.77 81-70.27 46.62-24.5 99-24.5" +
         " 85.15 0 142.58 57.42Q860-719.15 860-634q0 42.92-15.12 84.61-15.11 41.7-53.15 92.27-38.04 50.58-102.89 115.43" +
         "Q624-276.85 524.15-186.62L480-146.93Z"
+
+private const val LABEL_PATH = "M172.31-180q-29.83 0-51.07-21.24Q100-222.48 100-252.31v-455.38q0-29.83 21.24-51.07Q142.48-780 172.31-780h424.23q17.17 0 32.54 7.58 15.36 7.58 25.3 20.96L860-480 654.38-208.54q-9.94 13.38-25.3 20.96-15.37 7.58-32.54 7.58H172.31Zm0-60h424.23q3.08 0 5.58-1.15 2.5-1.16 4.42-3.47L785-480 606.54-715.38q-1.92-2.31-4.42-3.47-2.5-1.15-5.58-1.15H172.31q-5.39 0-8.85 3.46t-3.46 8.85v455.38q0 5.39 3.46 8.85t8.85 3.46Zm212.31-240Z"

@@ -58,15 +58,17 @@ class CatalogueMoreScreen(
     private val viewKey: String? = null,
     /** The list's place, forgotten with a new order: it opens at the top. */
     private val anchor: String? = null,
+    /** The order in effect until one is chosen, where it isn't the first. */
+    private val default: CatalogueSortOption? = null,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        val sort = rememberCatalogueSort(sortKey, options.first())
+        val sort = (default ?: options.firstOrNull())?.let { rememberCatalogueSort(sortKey, it) }
         val view = viewKey?.let { rememberCatalogueView(it) }
         ListScreen(onBack = { goBack() }, title = title, headingRows = true) {
             ScrollableList {
-                items(options, key = { it.id }) { option ->
+                if (sort != null) items(options, key = { it.id }) { option ->
                     val selected = option.id == sort.id
                     TextRow(
                         title = option.label,

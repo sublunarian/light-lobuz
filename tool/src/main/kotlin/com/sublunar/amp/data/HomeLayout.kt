@@ -8,6 +8,9 @@ enum class HomeCategory(val title: String, val onByDefault: Boolean) {
     SONGS("Tracks", true),
     ALBUMS("Releases", true),
     ARTISTS("Artists", true),
+
+    /** The labels followed and those of what was added: a catalogue's alone (Qobuz). */
+    LABELS("Labels", true),
     FAVORITES("Favorites", true),
 
     /** Artists and labels followed: a catalogue's alone (Qobuz). */

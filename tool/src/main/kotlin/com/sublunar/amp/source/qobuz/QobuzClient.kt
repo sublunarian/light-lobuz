@@ -650,12 +650,42 @@ class QobuzClient(
 
     override suspend fun catalogueLabel(id: String): CatalogueProfile {
         val page = serverJson.decodeFromString<QobuzLabelPage>(api.get("label/page", listOf("label_id" to id)))
-        val all = runCatching {
-            serverJson.decodeFromString<QobuzReleaseList>(
-                api.get("label/getAlbums", listOf("label_id" to id, "offset" to "0", "limit" to "$RELEASES_PAGE")),
-            ).items
-        }.getOrDefault(emptyList())
-        return page.toPage(all).also { Catalogue.keep(it.sections.flatMap { section -> section.albums }) }
+        return page.toPage().also { profile ->
+            Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty())
+        }
+    }
+
+    /** All of a label's releases, or its critics' picks: as many as Qobuz lists, five pages at most. */
+    override suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> {
+        val path = if (key == LABEL_AWARDED) "label/getAwardedReleases" else "label/getAlbums"
+        val all = ArrayList<QobuzPageAlbum>()
+        do {
+            val page = serverJson.decodeFromString<QobuzReleaseList>(
+                api.get(path, listOf("label_id" to labelId, "offset" to "${all.size}", "limit" to "$RELEASES_PAGE")),
+            )
+            all += page.items
+        } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
+        return QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
+    }
+
+    override suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> {
+        val all = ArrayList<QobuzLabelPlaylist>()
+        do {
+            val page = serverJson.decodeFromString<QobuzLabelPlaylists>(
+                api.get("label/getPlaylists", listOf("label_id" to labelId, "offset" to "${all.size}", "limit" to "$LIST_PAGE")),
+            )
+            all += page.items
+        } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
+        return all.filter { it.id != 0L }.map { it.toPlaylist() }
+    }
+
+    override suspend fun followLabel(id: String, follow: Boolean) {
+        api.postForm(if (follow) "favorite/create" else "favorite/delete", form = listOf("label_ids" to id))
+        favoritesLock.withLock {
+            favoritesRead = null
+            changedHere += "label_ids"
+        }
+        Catalogue.libraryChanged()
     }
 
     /**

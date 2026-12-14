@@ -137,6 +137,8 @@ class ArtistBioScreen(
     sealed: SealedLightActivity,
     private val name: String,
     private val paragraphs: List<String>,
+    /** What they are, under the name: an artist, or a label. */
+    private val kind: String = "Artist",
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -145,7 +147,7 @@ class ArtistBioScreen(
             .copy(color = LightThemeTokens.colors.content)
         val links = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
         LibrarySubPage {
-            AppHeader(onBack = { goBack() }, title = name, titleContent = { TitleCard(name, "Artist") })
+            AppHeader(onBack = { goBack() }, title = name, titleContent = { TitleCard(name, kind) })
             ScrollableList {
                 items(paragraphs) { paragraph ->
                     val text = remember(paragraph) {

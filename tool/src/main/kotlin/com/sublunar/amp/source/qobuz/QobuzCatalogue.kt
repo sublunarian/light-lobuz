@@ -92,6 +92,48 @@ internal data class QobuzLabelPage(
     val name: String? = null,
     @SerialName("top_tracks") val topTracks: List<QobuzPageTrack> = emptyList(),
     val releases: List<QobuzLabelSection> = emptyList(),
+    val description: String? = null,
+    /** An address, as the web player reads it; any other shape is no picture. */
+    val image: kotlinx.serialization.json.JsonElement? = null,
+    // Read apart, leniently: a shape not foreseen costs the section, not the page.
+    val playlists: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("top_artists") val topArtists: kotlinx.serialization.json.JsonElement? = null,
+)
+
+/** label/getPlaylists' answer, and a label page's playlists. */
+@Serializable
+internal data class QobuzLabelPlaylists(
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val items: List<QobuzLabelPlaylist> = emptyList(),
+)
+
+@Serializable
+internal data class QobuzLabelPlaylist(
+    val id: Long = 0,
+    val name: String? = null,
+    val image: QobuzLabelPlaylistImage? = null,
+)
+
+@Serializable
+internal data class QobuzLabelPlaylistImage(val rectangle: String? = null, val covers: List<String> = emptyList())
+
+@Serializable
+internal data class QobuzLabelArtists(val items: List<QobuzLabelArtist> = emptyList())
+
+@Serializable
+internal data class QobuzLabelArtist(val id: Long = 0, val name: String? = null, val image: QobuzImageHash? = null)
+
+@Serializable
+internal data class QobuzImageHash(val hash: String? = null, val format: String? = null)
+
+internal fun QobuzLabelPlaylist.toPlaylist() = Playlist(
+    id = id.toString(),
+    name = name.orEmpty(),
+    coverArtId = image?.rectangle?.takeIf { it.isNotBlank() } ?: image?.covers?.firstOrNull(),
+    createdAt = 0,
+    updatedAt = 0,
+    trackIds = emptyList(),
+    readOnly = true,
 )
 
 @Serializable
@@ -274,18 +316,38 @@ internal fun QobuzArtistPage.toPage(similar: List<CatalogueArtist>, awarded: Lis
     )
 }
 
-/** The label's page, its releases [all] as the release list has them, or as the page gave them. */
-internal fun QobuzLabelPage.toPage(all: List<QobuzPageAlbum>): CatalogueProfile {
-    val releases = all.ifEmpty { releases.firstOrNull { it.id == "all" }?.data?.items.orEmpty() }
-        .filter { it.listed() }
-        .distinctBy { it.id }
-        .map { it.toAlbum() }
+/**
+ * The label's page as Qobuz's app lays it out: popular tracks, its releases,
+ * critics' picks, what it says of itself, its artists and its playlists.
+ */
+internal fun QobuzLabelPage.toPage(): CatalogueProfile {
+    fun albums(key: String) = releases.firstOrNull { it.id == key }?.data?.items.orEmpty()
+        .filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }
+    val all = albums("all")
+    val awarded = albums("awardedReleases")
+    val artists = topArtists?.let { runCatching { serverJson.decodeFromJsonElement(QobuzLabelArtists.serializer(), it) }.getOrNull() }
+        ?.items.orEmpty().filter { it.id != 0L && !it.name.isNullOrBlank() }
+        .map { artist ->
+            val photo = artist.image?.takeIf { !it.hash.isNullOrBlank() }?.let { "https://static.qobuz.com/images/artists/covers/large/${it.hash}.${it.format ?: "jpg"}" }
+            CatalogueArtist(artist.id.toString(), artist.name.orEmpty(), photo)
+        }
+    val lists = playlists?.let { runCatching { serverJson.decodeFromJsonElement(QobuzLabelPlaylists.serializer(), it) }.getOrNull() }
+        ?.items.orEmpty().filter { it.id != 0L }.map { it.toPlaylist() }
     return CatalogueProfile(
         name = name.orEmpty(),
         topTracks = topTracks.filter { it.rights?.let { r -> r.streamable || r.sampleable } != false }.map { it.toTrack() },
-        sections = if (releases.isEmpty()) emptyList() else listOf(CatalogueSection("Releases", releases)),
+        sections = if (all.isEmpty()) emptyList() else listOf(CatalogueSection("Releases", all, key = LABEL_RELEASES)),
+        similar = artists,
+        imageId = (image as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.startsWith("https://") },
+        awarded = awarded.takeIf { it.isNotEmpty() }?.let { CatalogueSection("Critics' Picks", it, key = LABEL_AWARDED) },
+        playlists = lists,
+        bio = description?.takeIf { it.isNotBlank() },
     )
 }
+
+/** A label's own release lists, by the keys its sections carry: everything, and the critics' picks. */
+internal const val LABEL_RELEASES = "label:all"
+internal const val LABEL_AWARDED = "label:awarded"
 
 /** The releases Qobuz streams, as albums. */
 internal fun QobuzReleaseList.toAlbums(): List<Album> = items.filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }

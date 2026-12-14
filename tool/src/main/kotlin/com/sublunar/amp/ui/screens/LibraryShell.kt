@@ -50,6 +50,7 @@ import com.sublunar.amp.ui.components.AlphabetIndex
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
+import com.sublunar.amp.ui.components.LabelSymbol
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtistRow
 import com.sublunar.amp.ui.components.HeaderAction
@@ -718,7 +719,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.ARTISTS, HomeCategory.ALBUMS, HomeCategory.SONGS -> !downloaded || holdings.downloads
             HomeCategory.GENRES -> (if (downloaded) holdings.downloadedGenres else holdings.genres).isNotEmpty()
             HomeCategory.FAVORITES -> if (catalogue) !downloaded else liked.isNotEmpty()
-            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED -> catalogue && !downloaded
+            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED, HomeCategory.LABELS -> catalogue && !downloaded
             // A catalogue's library home has it from the start, as Qobuz's has: its page says how to fill it.
             HomeCategory.DOWNLOADED -> !downloaded && (holdings.downloads || catalogue)
         }
@@ -732,7 +733,9 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             }
         }
         // Under Downloaded, the library's own lists, narrowed to what is on the phone.
-        val open: () -> Unit = if (catalogue && !downloaded && category in CATALOGUE_LISTS) {
+        val open: () -> Unit = if (catalogue && !downloaded && category == HomeCategory.LABELS) {
+            { go { CatalogueLabelsScreen(it) } }
+        } else if (catalogue && !downloaded && category in CATALOGUE_LISTS) {
             { go { CatalogueLibraryScreen(it, category) } }
         } else when (category) {
             HomeCategory.PLAYLISTS -> ({ openNarrowed(LibraryTab.PLAYLISTS, page, App.Narrowing(downloaded = downloaded)) })
@@ -742,7 +745,7 @@ private fun SimpleLightScreen<*>.homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.GENRES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.GENRES, downloaded)) })
             HomeCategory.FAVORITES -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.FAVORITES, downloaded)) })
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
-            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED -> ({})
+            HomeCategory.RECENT, HomeCategory.FOLLOWING, HomeCategory.PURCHASED, HomeCategory.LABELS -> ({})
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
         IndexEntry(
@@ -856,6 +859,7 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.FOLLOWING -> AppIcons.Following
     HomeCategory.RECENT -> AppIcons.Recent
     HomeCategory.PURCHASED -> AppIcons.Purchased
+    HomeCategory.LABELS -> LabelSymbol
     HomeCategory.DOWNLOADED -> download
 }
 
@@ -874,7 +878,7 @@ private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
     HomeCategory.ALBUMS -> LibraryTab.ALBUMS
     HomeCategory.SONGS -> LibraryTab.SONGS
     HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.FOLLOWING, HomeCategory.RECENT, HomeCategory.DOWNLOADED,
-    HomeCategory.PURCHASED -> null
+    HomeCategory.PURCHASED, HomeCategory.LABELS -> null
 }
 
 /**

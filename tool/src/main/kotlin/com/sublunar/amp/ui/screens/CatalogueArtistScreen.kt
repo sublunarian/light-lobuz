@@ -605,13 +605,15 @@ internal class RadioStarter {
 /**
  * All of an artist's releases of one kind: a row's See All. Newest first, or
  * most played first, either way round, as More chooses; a list, or covers two
- * across. The view is every release page's, the order each kind's own.
+ * across. The view is every release page's, the order each kind's own. A
+ * label's ([labelId]) come in its own order, with no other to choose.
  */
 class CatalogueReleasesScreen(
     sealed: SealedLightActivity,
     private val artistId: String,
     private val title: String,
     private val key: String,
+    private val labelId: String? = null,
 ) : AmpScreen<Unit>(sealed) {
 
     // By order asked of Qobuz: popularity or not. Each read once, when first wanted.
@@ -621,14 +623,20 @@ class CatalogueReleasesScreen(
     @Composable
     override fun Content() {
         val sortKey = "releases.sort.$key"
-        val sort = rememberCatalogueSort(sortKey, RELEASE_SORTS.first())
+        val sorts = if (labelId == null) RELEASE_SORTS else emptyList()
+        val sort = if (labelId == null) rememberCatalogueSort(sortKey, RELEASE_SORTS.first()) else CatalogueSort("", reversed = false)
         val view = rememberCatalogueView(RELEASES_VIEW)
         val byPopularity = sort.id == POPULARITY
         LaunchedEffect(byPopularity) {
             if (lists[byPopularity] != null) return@LaunchedEffect
             val catalogue = App.serverClient.value as? CatalogueServer
             try {
-                lists[byPopularity] = catalogue?.catalogueReleases(artistId, key, byPopularity) ?: return@LaunchedEffect run { failed.value = true }
+                val read = when {
+                    catalogue == null -> null
+                    labelId != null -> catalogue.catalogueLabelReleases(labelId, key)
+                    else -> catalogue.catalogueReleases(artistId, key, byPopularity)
+                }
+                lists[byPopularity] = read ?: return@LaunchedEffect run { failed.value = true }
                 failed.value = false
             } catch (e: CancellationException) {
                 throw e
@@ -637,7 +645,7 @@ class CatalogueReleasesScreen(
                 failed.value = true
             }
         }
-        val anchor = "catalogue-list:releases:$artistId:$key"
+        val anchor = "catalogue-list:releases:${labelId ?: artistId}:$key"
         val listState = rememberListAnchor(anchor)
         val coversHidden by App.hideListArtwork.collectAsState()
         val shown = lists[byPopularity]?.let { if (sort.reversed) it.asReversed() else it }
@@ -646,7 +654,7 @@ class CatalogueReleasesScreen(
                 onBack = { goBack() },
                 title = title,
                 rightAction = HeaderAction(AppIcons.More) {
-                    go { CatalogueMoreScreen(it, title, sortKey, RELEASE_SORTS, viewKey = RELEASES_VIEW, anchor = anchor) }
+                    go { CatalogueMoreScreen(it, title, sortKey, sorts, viewKey = RELEASES_VIEW, anchor = anchor) }
                 },
             )
             when {
