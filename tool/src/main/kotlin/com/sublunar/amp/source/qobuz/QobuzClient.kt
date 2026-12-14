@@ -661,6 +661,8 @@ class QobuzClient(
         ).artists?.items.orEmpty()
             .filter { it.id != 0L && !it.name.isNullOrBlank() }
             .map { it.toCatalogueArtist() }
+            // Each by its own id, so following one held follows them, not another of the name.
+            .onEach { artistIds[it.name] = it.id }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -691,6 +693,7 @@ class QobuzClient(
         val page = serverJson.decodeFromString<QobuzLabelPage>(raw)
         return page.toPage().also { profile ->
             Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty())
+            profile.similar.forEach { artistIds[it.name] = it.id }
         }
     }
 

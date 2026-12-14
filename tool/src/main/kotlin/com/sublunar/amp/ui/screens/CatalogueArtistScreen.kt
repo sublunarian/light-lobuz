@@ -200,7 +200,9 @@ class CatalogueArtistScreen(
                             item(key = "latest") {
                                 Column {
                                     ShelfHeading("Latest Release", first = shown.topTracks.isEmpty(), onSeeAll = null)
-                                    LatestRelease(latest, shown.latestDate, coversHidden) { openAlbum(latest.id, Parent.Here) }
+                                    LatestRelease(latest, shown.latestDate, coversHidden, onLongClick = { holdRelease(latest) }) {
+                                        openAlbum(latest.id, Parent.Here)
+                                    }
                                 }
                             }
                         }
@@ -236,7 +238,7 @@ class CatalogueArtistScreen(
                                 Column {
                                     ShelfHeading("Similar Artists") { go { CatalogueSimilarScreen(it, id, title) } }
                                     Shelf(shown.similar, key = { it.id }, artless = photosHidden) { artist, cell ->
-                                        ShelfTile(artist.imageId, artist.name, "", cell, photosHidden, round = true) {
+                                        ShelfTile(artist.imageId, artist.name, "", cell, photosHidden, round = true, onLongClick = { holdArtist(artist) }) {
                                             openCatalogueArtist(artist.id, artist.name)
                                         }
                                     }
@@ -490,10 +492,10 @@ internal fun Cover(coverArtId: String?, size: Dp, round: Boolean = false) {
  * it's by and the day it came out, in a list row's sizes. [artless], the lines alone.
  */
 @Composable
-private fun LatestRelease(album: Album, date: String?, artless: Boolean, onClick: () -> Unit) {
+private fun LatestRelease(album: Album, date: String?, artless: Boolean, onLongClick: () -> Unit, onClick: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cell = shelfCell(maxWidth + px(SCROLLBAR_LANE_PX), SHELF_ACROSS, px(SHELF_GAP_PX))
-        Row(Modifier.fillMaxWidth().appClickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().rowClickable(onClick, onLongClick)) {
             if (!artless) {
                 Cover(album.coverArtId, cell)
                 Spacer(Modifier.width(px(LATEST_TEXT_GAP_PX)))

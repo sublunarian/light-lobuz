@@ -226,6 +226,7 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             imageId = hit.artist.imageId,
             modifier = modifier,
             onClick = { onArtist?.invoke(hit.artist) ?: openCatalogueArtist(hit.artist.id, hit.artist.name) },
+            onLongClick = { holdArtist(hit.artist) },
         )
         is CatalogueHit.OfLabel -> TrackRow(
             title = hit.label.name,
@@ -273,6 +274,11 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
 /** A release held: what can be done with it — play, queue, add, download. */
 internal fun SimpleLightScreen<*>.holdRelease(album: Album) {
     go { AlbumActionsScreen(it, album.id, knownTitle = album.title) }
+}
+
+/** An artist held: Follow or Unfollow, as their page's +. */
+internal fun SimpleLightScreen<*>.holdArtist(artist: CatalogueArtist) {
+    go { CatalogueArtistAddScreen(it, artist.name, topTracks = emptyList()) }
 }
 
 /** A playlist held: its menu. */

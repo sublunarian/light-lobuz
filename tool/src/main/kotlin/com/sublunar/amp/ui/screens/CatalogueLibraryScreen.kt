@@ -168,6 +168,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         is CatalogueHit.OfTrack -> ({ go { TrackActionsScreen(it, hit.track.id, known = hit.track) } })
         is CatalogueHit.OfRelease -> ({ holdRelease(hit.album) })
         is CatalogueHit.OfPlaylist -> ({ holdPlaylist(hit.playlist) })
+        is CatalogueHit.OfArtist -> ({ holdArtist(hit.artist) })
         else -> null
     }
 

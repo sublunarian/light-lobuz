@@ -318,7 +318,7 @@ class CatalogueLabelScreen(
                                 Column {
                                     ShelfHeading("Artists", onSeeAll = null)
                                     Shelf(shown.similar, key = { it.id }, artless = photosHidden) { artist, cell ->
-                                        ShelfTile(artist.imageId, artist.name, "", cell, photosHidden, round = true) {
+                                        ShelfTile(artist.imageId, artist.name, "", cell, photosHidden, round = true, onLongClick = { holdArtist(artist) }) {
                                             openCatalogueArtist(artist.id, artist.name)
                                         }
                                     }
