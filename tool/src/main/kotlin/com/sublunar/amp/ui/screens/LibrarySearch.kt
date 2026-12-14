@@ -73,6 +73,7 @@ import kotlinx.coroutines.withContext
 
 /** The bar's search button: straight to typing on the page itself, in either layout. */
 internal fun SimpleLightScreen<*>.startSearch() {
+    CatalogueHomeState.searching.value = false
     LibraryNav.openSearch(withKeyboard = true)
 }
 

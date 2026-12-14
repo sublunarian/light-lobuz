@@ -49,6 +49,7 @@ import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.sublunar.amp.data.CatalogueHit
 
 /**
  * An artist in the library, as Qobuz's app opens one from it: their photo,
@@ -104,8 +105,12 @@ class CatalogueLibraryArtistScreen(
                 header = {
                     AppHeader(
                         onBack = { goBack() },
-                        title = name,
-                        titleShown = nameScrolledAway,
+                        // The glass stays while the name above shows; the title comes in as it goes.
+                        titleContent = {
+                            LibrarySearchTitle(name, titleShown = nameScrolledAway) {
+                                searchLibrary(tracks.map { CatalogueHit.OfTrack(it) } + releases.map { CatalogueHit.OfRelease(it) })
+                            }
+                        },
                         rightAction = shown?.let {
                             HeaderAction(if (followed) HowToRegSymbol else PersonAddSymbol) { follow(!followed) }
                         },
@@ -128,7 +133,7 @@ class CatalogueLibraryArtistScreen(
                         shown == null && failed.value -> item(key = "note") { CenteredNote("Qobuz didn't answer") }
                         shown == null -> item(key = "note") { CenteredNote("Loading…") }
                     }
-                    if (tracks.isNotEmpty()) item(key = "tracks") { ShelfHeading("Added Tracks", first = true, onSeeAll = null) }
+                    if (tracks.isNotEmpty()) item(key = "tracks") { ShelfHeading("Added Tracks", onSeeAll = null) }
                     items(tracks, key = { "tr-${it.id}" }) { track ->
                         TrackRow(
                             title = track.title,
@@ -139,7 +144,7 @@ class CatalogueLibraryArtistScreen(
                         )
                     }
                     if (releases.isNotEmpty()) {
-                        item(key = "releases") { ShelfHeading("Added Releases", first = tracks.isEmpty(), onSeeAll = null) }
+                        item(key = "releases") { ShelfHeading("Added Releases", onSeeAll = null) }
                         catalogueGrid(releases, key = { it.id }) { album: Album, cell ->
                             ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
                                 openAlbum(album.id, Parent.Here)

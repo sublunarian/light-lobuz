@@ -119,10 +119,12 @@ fun CatalogueHomeToggle() {
     }
 }
 
-/** What the home's search looks through, and whether a search is the library's: see [CatalogueHomeResults]. */
+/** What the home shows, and whether a search is the library's and what it looks through: see [CatalogueHomeResults]. */
 internal object CatalogueHomeState {
+    /** Set by a library page's search, cleared by the footer's: Qobuz's again. */
     val searching = MutableStateFlow(false)
     val pool = MutableStateFlow<List<HomeEntry>>(emptyList())
+    val scope = MutableStateFlow<List<HomeEntry>>(emptyList())
 
     /** The last read, so the home opens at once on what it showed. */
     @Volatile var home: CatalogueHome? = null
@@ -461,20 +463,20 @@ private fun HomeSearchRow() {
             )
         },
     ) {
+        CatalogueHomeState.scope.value = CatalogueHomeState.pool.value
         CatalogueHomeState.searching.value = true
         LibraryNav.openSearch(withKeyboard = true)
     }
 }
 
 /**
- * The library's search from its home: what the filters show, by title or by
- * artist, as the home lists them. Left, the next search is Qobuz's again.
+ * The library's search from a library page: what that page lists, by title or
+ * by artist. The footer's search is Qobuz's again.
  */
 @Composable
 internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) {
-    DisposableEffect(Unit) { onDispose { CatalogueHomeState.searching.value = false } }
     if (query.isBlank()) return
-    val pool by CatalogueHomeState.pool.collectAsState()
+    val pool by CatalogueHomeState.scope.collectAsState()
     val found = remember(query, pool) {
         val wanted = query.trim().lowercase()
         pool.filter { wanted in it.title.lowercase() || wanted in it.subtitle.lowercase() }
@@ -490,11 +492,19 @@ internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) 
                 entry.hit,
                 kind = true,
                 modifier = Modifier.padding(end = lane),
-                onArtist = { artist -> go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) } },
+                onArtist = { artist ->
+                    // One of the phone's own (under Downloaded) is known by name alone.
+                    if (artist.id.isEmpty()) {
+                        openArtist(artist.name, Parent.tab(LibraryTab.ARTISTS))
+                    } else {
+                        go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) }
+                    }
+                },
                 onLabel = { label -> go { CatalogueLibraryArtistScreen(it, label.id, label.name, label.imageId, label = true) } },
             ) { track ->
-                // A song found is a search finished, as in the library's own search.
-                LibraryNav.closeSearch()
+                // From the home a song found is a search finished, as in the library's own search;
+                // over a page, back from the player returns to what was found.
+                if (this@CatalogueHomeResults !is LibrarySearchScreen) LibraryNav.closeSearch()
                 playFromRow(tracks, tracks.indexOf(track))
             }
         }

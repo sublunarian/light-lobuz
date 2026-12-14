@@ -169,9 +169,14 @@ private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     }
     // A filter shows as a second line, the title's own staying as it was.
     val filters = tabFilterLine(tab)
+    // Lobuz: a catalogue's library pages search the library from their title.
+    val glass = App.source.collectAsState().value.supportsCatalogue
     AppHeader(
-        title = if (filters == null) title else null,
-        titleContent = filters?.let { line -> { TitleCard(title, line) } },
+        title = if (filters == null && !glass) title else null,
+        titleContent = when {
+            glass -> ({ LibrarySearchTitle(title, line = filters) { searchLibrary(tabHits(tab)) } })
+            else -> filters?.let { line -> { TitleCard(title, line) } }
+        },
         onBack = { LibraryNav.openLibraryIndex(LibraryNav.tabParent) },
         fitTitle = true,
         rightAction = libraryCornerAction(tab.page),
@@ -677,11 +682,18 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderActi
     val source by App.source.collectAsState()
     val sources by App.settings.sources.state.collectAsState()
     val parent = page.parent
+    // Lobuz: a catalogue's library pages search the library from their title.
+    val glass = source.supportsCatalogue && page.kind != IndexPage.Kind.GENRES
     if (parent == null) {
+        val searchable = glass && corner == null && !hasChoice(sources)
         AppHeader(
-            title = "Library".takeUnless { hasChoice(sources) },
+            title = "Library".takeUnless { hasChoice(sources) || searchable },
             fitTitle = true,
-            titleContent = if (hasChoice(sources)) ({ SourceTitle(source.name) { go { SourcesScreen(it) } } }) else null,
+            titleContent = when {
+                hasChoice(sources) -> ({ SourceTitle(source.name) { go { SourcesScreen(it) } } })
+                searchable -> ({ LibrarySearchTitle("Library") { searchWholeLibrary() } })
+                else -> null
+            },
             rightAction = corner ?: settingsAction(),
         )
         return
@@ -694,8 +706,16 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderActi
     // Under Downloaded, a second line says so, as a narrowed tab's does.
     val narrowed = page.downloaded && page.kind != IndexPage.Kind.HOME
     AppHeader(
-        title = title.takeUnless { narrowed },
-        titleContent = if (narrowed) ({ TitleCard(title, HomeCategory.DOWNLOADED.title) }) else null,
+        title = title.takeUnless { narrowed || glass },
+        titleContent = when {
+            glass -> ({
+                LibrarySearchTitle(title, line = HomeCategory.DOWNLOADED.title.takeIf { narrowed }) {
+                    searchLibrary(downloadedHits(likedOnly = page.kind == IndexPage.Kind.FAVORITES))
+                }
+            })
+            narrowed -> ({ TitleCard(title, HomeCategory.DOWNLOADED.title) })
+            else -> null
+        },
         onBack = { LibraryNav.openLibraryIndex(parent) },
         fitTitle = true,
         // As on the home list: Downloaded and Favorites are more of its categories.
@@ -868,7 +888,7 @@ private fun iconFor(category: HomeCategory, download: ImageVector): ImageVector 
     HomeCategory.GENRES -> AppIcons.Genres
     HomeCategory.FAVORITES -> AppIcons.Favorite
     HomeCategory.FOLLOWING -> AppIcons.Following
-    HomeCategory.RECENT -> AppIcons.Recent
+    HomeCategory.RECENT -> AppIcons.Library
     HomeCategory.PURCHASED -> AppIcons.Purchased
     HomeCategory.LABELS -> LabelSymbol
     HomeCategory.DOWNLOADED -> download

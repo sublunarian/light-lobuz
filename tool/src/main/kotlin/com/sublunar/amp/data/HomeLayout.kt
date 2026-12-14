@@ -2,8 +2,8 @@ package com.sublunar.amp.data
 
 /** What the simplified layout's library home can list. Stored by name: never rename one. */
 enum class HomeCategory(val title: String, val onByDefault: Boolean) {
-    /** Everything in the library together, newest first, as Qobuz's library opens: a catalogue's alone. */
-    RECENT("Recently Added", true),
+    /** Everything in the library together, newest first or as chosen: a catalogue's alone. Stored as RECENT. */
+    RECENT("All", true),
     PLAYLISTS("Playlists", true),
     SONGS("Tracks", true),
     ALBUMS("Releases", true),

@@ -23,9 +23,12 @@ import com.sublunar.amp.ui.components.ScrollableList
 import com.sublunar.amp.ui.components.rememberListAnchor
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.remember
+import com.sublunar.amp.ui.components.HeaderAction
+import com.sublunar.amp.ui.components.AppIcons
 
 /**
- * One of the library home's lists for a catalogue — Recently Added, Tracks,
+ * One of the library home's lists for a catalogue — All, Tracks,
  * Releases, Artists, Favorites, Following or Purchased — as Qobuz's apps list them, newest
  * first. Read again each time it shows and when a favorite changes, so a like
  * undone is gone.
@@ -37,6 +40,9 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
     private val hits = mutableStateOf(lastShown[category])
     private val failed = mutableStateOf(false)
 
+    /** For All's Recently Played: when each began to play here, by key. */
+    private val played = mutableStateOf<Map<String, Long>>(emptyMap())
+
     @Composable
     override fun Content() {
         val changes by Catalogue.libraryChanges.collectAsState()
@@ -44,6 +50,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
             val catalogue = App.serverClient.value as? CatalogueServer ?: return@LaunchedEffect
             try {
                 hits.value = catalogue.read().also { lastShown[category] = it }
+                if (category == HomeCategory.RECENT) played.value = catalogue.catalogueLibrary().playedAt
                 failed.value = false
             } catch (e: CancellationException) {
                 throw e
@@ -52,10 +59,24 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                 failed.value = true
             }
         }
-        val listState = rememberListAnchor("catalogue-library:${category.name}")
-        val shown = hits.value
+        val anchor = "catalogue-library:${category.name}"
+        val listState = rememberListAnchor(anchor)
+        val sort = rememberCatalogueSort(ALL_SORT, ALL_ADDED)
+        val sourceId = App.source.collectAsState().value.id
+        val playlistPlays = App.settings.playlistPlays.state.collectAsState().value[sourceId].orEmpty()
+        val read = hits.value
+        val shown = remember(read, sort, played.value, playlistPlays) {
+            if (category == HomeCategory.RECENT && read != null) sortedAll(read, sort, played.value, playlistPlays) else read
+        }
         LibrarySubPage {
-            AppHeader(onBack = { goBack() }, title = category.title)
+            AppHeader(
+                onBack = { goBack() },
+                titleContent = { LibrarySearchTitle(category.title) { searchLibrary(shown.orEmpty()) } },
+                // All is sorted as More chooses; the rest as Qobuz's apps list them.
+                rightAction = if (category != HomeCategory.RECENT) null else HeaderAction(AppIcons.Sort) {
+                    go { CatalogueMoreScreen(it, category.title, ALL_SORT, ALL_SORTS, anchor = anchor) }
+                },
+            )
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
@@ -111,6 +132,32 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         else -> "No favorites yet"
     }
 }
+
+/**
+ * All, in [sort]'s order: as added (the order read, newest first), as last
+ * played here (never played after, as added), or by name.
+ */
+private fun sortedAll(
+    hits: List<CatalogueHit>,
+    sort: CatalogueSort,
+    played: Map<String, Long>,
+    playlistPlays: Map<String, Long>,
+): List<CatalogueHit> {
+    val rank = hits.withIndex().associate { it.value.key to it.index }
+    fun playedAt(hit: CatalogueHit) = if (hit is CatalogueHit.OfPlaylist) playlistPlays[hit.playlist.id] ?: 0L else played[hit.key] ?: 0L
+    val natural = when (sort.id) {
+        ALL_PLAYED.id -> compareByDescending<CatalogueHit> { playedAt(it) }.thenBy { rank[it.key] ?: 0 }
+        ALL_NAME.id -> compareBy<CatalogueHit> { searchEntry(it).title.lowercase() }
+        else -> compareBy<CatalogueHit> { rank[it.key] ?: 0 }
+    }
+    return hits.sortedWith(if (sort.reversed) natural.reversed() else natural)
+}
+
+private val ALL_ADDED = CatalogueSortOption("added", "Recently Added", descendingByNature = true)
+private val ALL_PLAYED = CatalogueSortOption("played", "Recently Played", descendingByNature = true)
+private val ALL_NAME = CatalogueSortOption("name", "Alphabetical", descendingByNature = false)
+private val ALL_SORTS = listOf(ALL_ADDED, ALL_PLAYED, ALL_NAME)
+private const val ALL_SORT = "all.sort"
 
 /** Each list as it last showed, for it to open on while it is read again. */
 private val lastShown = java.util.concurrent.ConcurrentHashMap<HomeCategory, List<CatalogueHit>>()
