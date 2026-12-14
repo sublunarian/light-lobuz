@@ -32,19 +32,28 @@ object QobuzProvider : SourceProvider {
         else -> null
     }
 
-    /** Favorites, not ratings; Qobuz's own radio; no downloads or casting. */
+    /**
+     * Favorites, not ratings; Qobuz's own radio; downloads in either quality,
+     * kept where only Lobuz can play them and gone with the sign-in.
+     */
     override fun capabilities(features: ServerFeatures?) = SourceCapabilities(
         likes = true,
         ratings = false,
         radio = true,
-        downloads = false,
-        originalDownload = false,
+        downloads = true,
+        originalDownload = true,
         serverScan = false,
         libraries = false,
         releaseTypes = true,
         popularSongs = false,
         catalogue = true,
     )
+
+    /** Songs fetched one at a time, by hand, and no more than a listener would buy in a day. */
+    override val dailyDownloadCap: Int get() = DAILY_DOWNLOADS
+    override val autoDownloads: Boolean get() = false
+
+    private const val DAILY_DOWNLOADS = 500
 
     /** The web player's keys, and the play reports waiting to go. */
     override fun attach(filesDir: java.io.File) {

@@ -563,6 +563,10 @@ interface LibraryDao {
     @Query("SELECT trackId FROM downloads")
     suspend fun downloadedIds(): List<String>
 
+    /** How many downloads landed since [sinceMs]: what a daily cap counts — see SourceProvider.dailyDownloadCap. */
+    @Query("SELECT COUNT(*) FROM downloads WHERE downloadedAtMs >= :sinceMs")
+    suspend fun downloadsSince(sinceMs: Long): Int
+
     /**
      * Downloads with no words stored — see Downloader.refillMissingLyrics. Ids
      * only: the lyrics column across every row blows the CursorWindow, as
@@ -593,6 +597,10 @@ interface LibraryDao {
 
     @Query("DELETE FROM downloads")
     suspend fun clearDownloads()
+
+    /** The albums downloads belong to: a catalogue's, kept by sync though outside the library — see CatalogueDownloads. */
+    @Query("SELECT DISTINCT albumId FROM downloads WHERE albumId IS NOT NULL")
+    suspend fun downloadAlbumIds(): List<String>
 
     /**
      * Give downloads back the album they belong to. A rebuilt database (the SDK's

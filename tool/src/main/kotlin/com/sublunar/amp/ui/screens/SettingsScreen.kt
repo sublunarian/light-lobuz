@@ -257,7 +257,7 @@ enum class ServerSetting(val title: String) {
     fun servers(sources: List<MusicSource>): List<MusicSource> = when (this) {
         WIFI, CELLULAR -> sources.filter { it.hasServer && it.streamFormats.size > 1 }
         DOWNLOAD -> sources.filter { it.supportsDownloads && it.downloadFormats.size > 1 }
-        AUTO_DOWNLOAD -> sources.filter { it.supportsDownloads }
+        AUTO_DOWNLOAD -> sources.filter { it.supportsDownloads && it.provider.autoDownloads }
     }
 
     /** What it is set to on [server], for the list of servers. */

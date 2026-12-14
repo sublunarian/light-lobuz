@@ -220,6 +220,16 @@ class Downloader(
         )
     }
 
+    /**
+     * [source] has had its [cap] of songs in the last day: held, as a parked
+     * server is, so whatever wakes those (the app opened, the half-hourly job)
+     * looks again, and goes on once the oldest of the day has aged out.
+     */
+    private fun holdForTheDay(source: MusicSource, cap: Int) {
+        _holds.update { it + (source.id to Hold.Parked("$cap songs downloaded today: the rest download tomorrow", source)) }
+        Log.i("AmpDl", "held ${source.logRef}: $cap downloads in a day")
+    }
+
     /** Clears the back-off either way; true when the source was parked. */
     private fun unpark(sourceId: String): Boolean {
         clearBackOff(sourceId)
@@ -705,7 +715,7 @@ class Downloader(
     private suspend fun topUpPass() {
         for (source in settings.sources.first()) {
             // Nothing to download for the phone's own music: the files are here.
-            if (!source.mayDownload || source.offlineMode == OfflineMode.MANUAL) continue
+            if (!source.mayDownload || source.offlineMode == OfflineMode.MANUAL || !source.provider.autoDownloads) continue
             runCatching { topUp(source) }
                 .noteOom("top-up ${source.logRef}")
                 .onFailure { Log.w("AmpDl", "top-up failed for ${source.logRef}: ${it.logName()}") }
@@ -1168,6 +1178,15 @@ class Downloader(
             return Fetch.NEXT
         }
 
+        // A day's worth fetched: the rest wait, held, for the next day's room.
+        source.provider.dailyDownloadCap?.let { cap ->
+            if (dao.downloadsSince(System.currentTimeMillis() - DAY_MS) >= cap) {
+                settle(picked) { requeueFront(it) }
+                holdForTheDay(source, cap)
+                return Fetch.NEXT
+            }
+        }
+
         // Re-checked every track, because the budget moves as files land, and
         // read again, so a limit lowered mid-queue holds from the next track.
         if (used.now() >= room()) {
@@ -1207,7 +1226,18 @@ class Downloader(
         }
 
         val startedMs = monotonicMs()
-        val fetched = stoppable { store.download(source.id, client.downloadUrl(track, format), track.id, format) }
+        // A server whose file addresses expire (Qobuz) names the file only when
+        // asked, just before it is fetched — see MusicServer.resolveStreamUrl.
+        val url = try {
+            client.downloadUrl(track, format).let { if (client.resolvesStreams) client.resolveStreamUrl(it, fresh = true) else it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            run.failed++
+            failed(picked, source, (e as? ServerException)?.status, e.message ?: "The server didn't say where the file is")
+            return Fetch.NEXT
+        }
+        val fetched = stoppable { store.download(source.id, url, track.id, format) }
         if (fetched == null) {
             // Taken out of the queue mid-transfer: what had landed is already gone.
             settle(picked)
@@ -1289,6 +1319,7 @@ class Downloader(
         // offline track without them is the one place they cannot be
         // fetched on demand.
         val lyrics = fetchLyrics(client, track)
+        CatalogueDownloads.adopt(client, dao, track)
         dao.upsertDownload(
             DownloadEntity(
                 trackId = track.id,
@@ -1324,6 +1355,15 @@ class Downloader(
         coroutineContext.ensureActive()
         if (status == 401 || status == 403) {
             if (settle(picked) { requeueFront(it) }) refuse(source, status)
+            return
+        }
+        // Asked to slow down: this source waits as long as a server's limit
+        // takes to pass, and a wait asked for counts nothing towards parking.
+        if (status == 429) {
+            if (!settle(picked) { requeueFront(it) }) return
+            backOffs.pause(source.id, System.currentTimeMillis(), SLOW_DOWN_MS)
+            _progress.value = _progress.value.copy(error = "The server asked to slow down")
+            Log.w("AmpDl", "${source.logRef} asked to slow down; waiting ${SLOW_DOWN_MS / 1000} s")
             return
         }
         // A failed transfer is the server's problem more often than the
@@ -1383,6 +1423,12 @@ class Downloader(
 
     private companion object {
         const val PAUSE_POLL_MS = 1_000L
+
+        /** How long a server that asked to slow down (HTTP 429) is left alone. */
+        const val SLOW_DOWN_MS = 5 * 60_000L
+
+        /** The window a daily download cap counts over. */
+        const val DAY_MS = 24 * 60 * 60_000L
 
         /** How many lyric refills one pass will attempt — see refillMissingLyrics. */
         const val LYRICS_REFILL_PER_RUN = 200

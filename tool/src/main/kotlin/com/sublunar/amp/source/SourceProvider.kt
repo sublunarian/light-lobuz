@@ -65,6 +65,15 @@ interface SourceProvider {
      */
     suspend fun signOut(source: MusicSource) {}
 
+    /**
+     * At most this many songs downloaded in any 24 hours, for a service that
+     * would read more as a copier at work (Qobuz); null for none.
+     */
+    val dailyDownloadCap: Int? get() = null
+
+    /** Whether Auto-Download is offered; without it, songs download only when asked for. */
+    val autoDownloads: Boolean get() = true
+
     /** Music that is files on this phone — see [PhoneLibrary]. Null for every kind with a server. */
     val phoneLibrary: PhoneLibrary? get() = null
 

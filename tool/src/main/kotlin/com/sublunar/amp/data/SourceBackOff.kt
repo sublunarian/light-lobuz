@@ -28,6 +28,11 @@ class SourceBackOff {
         return count >= PARK_AFTER_FAILURES
     }
 
+    /** The server asked for a pause ([ms]): waited out, and no failure counted towards parking. */
+    fun pause(sourceId: String, now: Long, ms: Long) {
+        retryAt[sourceId] = maxOf(retryAt[sourceId] ?: 0L, now + ms)
+    }
+
     /** A transfer that worked proves the server is there, whatever else said. */
     fun clear(sourceId: String) {
         failures.remove(sourceId)

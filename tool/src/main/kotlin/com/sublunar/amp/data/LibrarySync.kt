@@ -325,7 +325,7 @@ class LibrarySync(
             dao.upsertAlbums(serverAlbums.map { it.toEntity(libraryOf[it.id]) })
             logReleaseTypes(source?.logRef ?: "the server", serverAlbums)
             if (serverAlbums.isNotEmpty()) wrote.albums = true
-            pruneGone(dao, cached, serverAlbums, musicFolderId, hidden, wrote)
+            pruneGone(dao, cached, serverAlbums, musicFolderId, hidden, wrote, keep = CatalogueDownloads.kept(client, dao))
 
             val cachedTrackCounts = dao.trackCountsByAlbum().associate { it.albumId to it.tracks }
             val suspects = serverAlbums.filter { it.id in suspectAlbums }
@@ -469,6 +469,7 @@ class LibrarySync(
         musicFolderId: String?,
         hidden: Set<String>,
         wrote: SyncWrites,
+        keep: Set<String> = emptySet(),
     ) {
         if (serverAlbums.isEmpty()) {
             Log.w("AmpSync", "returned no albums; keeping ${cached.size} cached")
@@ -483,7 +484,7 @@ class LibrarySync(
         } else {
             cached.filterValues { it.libraryId == musicFolderId }
         }
-        val staleAlbumIds = inScope.keys - serverAlbums.mapTo(HashSet()) { it.id }
+        val staleAlbumIds = inScope.keys - serverAlbums.mapTo(HashSet()) { it.id } - keep
         if (staleAlbumIds.isNotEmpty()) {
             staleAlbumIds.forEach { dao.deleteTracksForAlbum(it) }
             dao.deleteAlbums(staleAlbumIds.toList())

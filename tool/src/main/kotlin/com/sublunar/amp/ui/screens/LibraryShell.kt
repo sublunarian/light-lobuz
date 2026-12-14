@@ -609,7 +609,7 @@ private fun SimpleLightScreen<*>.LibraryIndex() {
                 IndexPage.Kind.GENRES -> genreLines(page)
             }
             if (lines.isEmpty() && page.downloaded) {
-                EmptyState("Nothing downloaded yet.\nHold a song, album or artist and choose Download.")
+                EmptyState("Nothing downloaded yet.\nHold a song, release or playlist and choose Download.")
                 return@BoxWithConstraints
             }
             val anchor = "index:${page.kind.name.lowercase()}:${page.downloaded}"

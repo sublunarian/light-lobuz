@@ -493,7 +493,8 @@ class ArtistActionsScreen(
                 PlayRows(artistTracks, queueName = name, fromDownloads = downloaded)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
-                DownloadRows(source, theirs, "Download All Albums")
+                // Not an artist's whole catalogue: a release or a song at a time.
+                if (!source.supportsCatalogue) DownloadRows(source, theirs, "Download All Albums")
             }
         }
     }
@@ -523,7 +524,8 @@ class ArtistAddScreen(
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (source.supportsLikes) FollowArtistRow(name, liked) { goBack() }
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRows(source, theirs, "Download All Albums")
+                // Not an artist's whole catalogue: a release or a song at a time.
+                if (!source.supportsCatalogue) DownloadRows(source, theirs, "Download All Albums")
             }
         }
     }
