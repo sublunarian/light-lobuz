@@ -420,8 +420,6 @@ internal fun ArtistNameCard(
     name: String,
     photo: ArtistPhoto?,
     inList: Boolean,
-    /** Lobuz: the name tapped, where it does something (a bio, unmarked). */
-    onNameClick: (() -> Unit)? = null,
     onBottom: (Int) -> Unit,
 ) {
     Column(
@@ -450,7 +448,6 @@ internal fun ArtistNameCard(
             exact = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (onNameClick != null) Modifier.appClickable(onClick = onNameClick) else Modifier)
                 .onGloballyPositioned { onBottom(it.boundsInParent().bottom.toInt()) },
         )
     }

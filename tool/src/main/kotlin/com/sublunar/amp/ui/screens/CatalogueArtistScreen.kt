@@ -163,7 +163,7 @@ class CatalogueArtistScreen(
                       ScrollableList(state = listState, fadingBar = true, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
                         item(key = "name") {
                             Column {
-                                ArtistNameCard(title, photo, inList = true, onNameClick = rememberBioOpener(shown.bio, title, "Artist")) { nameBottomPx = it }
+                                ArtistNameCard(title, photo, inList = true) { nameBottomPx = it }
                                 KindLine("Artist")
                             }
                         }
