@@ -1,5 +1,15 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.EmptyState
+import com.sublunar.amp.ui.components.CenteredNote
+import kotlinx.coroutines.CancellationException
+import com.sublunar.amp.log.logName
+import com.sublunar.amp.log.Log
+import com.sublunar.amp.data.CatalogueServer
+import com.sublunar.amp.data.CatalogueReleaseInfo
+import com.sublunar.amp.App
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import com.thelightphone.sdk.SimpleLightScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -137,3 +147,59 @@ private val LAST_FM_CREDIT = Regex("(<a [^>]*>)?Read more on Last\\.fm")
 
 /** Between one paragraph and the next. */
 private const val BIO_PARAGRAPH_GAP_PX = 40
+
+/**
+ * A release's info, a little secret as a bio is: its name on its page,
+ * tapped. Its facts, then the catalogue's words on it, read as it opens.
+ */
+class ReleaseInfoScreen(
+    sealed: SealedLightActivity,
+    private val albumId: String,
+    private val title: String,
+) : AmpScreen<Unit>(sealed) {
+
+    private val info = mutableStateOf<CatalogueReleaseInfo?>(null)
+    private val failed = mutableStateOf(false)
+
+    @Composable
+    override fun Content() {
+        LaunchedEffect(Unit) {
+            if (info.value != null) return@LaunchedEffect
+            try {
+                info.value = (App.serverClient.value as? CatalogueServer)?.catalogueReleaseInfo(albumId)
+                failed.value = info.value == null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "release info failed: ${e.logName()}")
+                failed.value = true
+            }
+        }
+        val style = appTextStyle(pxSp(LightType.DETAIL_PX), pxSp(LightType.DETAIL_LINE_PX), TextRole.Detail)
+            .copy(color = LightThemeTokens.colors.content)
+        val shown = info.value
+        LibrarySubPage {
+            AppHeader(onBack = { goBack() }, title = title, titleContent = { TitleCard(title, "Release") })
+            when {
+                shown == null && failed.value -> EmptyState("Qobuz didn't answer")
+                shown == null -> CenteredNote("Loading…")
+                else -> ScrollableList {
+                    if (shown.facts.isNotEmpty()) {
+                        item(key = "facts") {
+                            Column {
+                                CatalogueFacts(shown.facts)
+                                Spacer(Modifier.height(px(BIO_PARAGRAPH_GAP_PX)))
+                            }
+                        }
+                    }
+                    items(bioParagraphs(shown.about)) { paragraph ->
+                        Column {
+                            Text(remember(paragraph) { AnnotatedString.fromHtml(paragraph) }, style = style)
+                            Spacer(Modifier.height(px(BIO_PARAGRAPH_GAP_PX)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

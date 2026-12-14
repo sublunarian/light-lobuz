@@ -1,5 +1,6 @@
 package com.sublunar.amp.source.qobuz
 
+import com.sublunar.amp.data.CatalogueReleaseInfo
 import com.sublunar.amp.data.PlaylistMode
 import com.sublunar.amp.data.PlaylistDrafts
 import com.sublunar.amp.App
@@ -594,6 +595,13 @@ class QobuzClient(
         )
         if (album.id.isBlank()) return null
         return album.toAlbum(liked = false).also { Catalogue.keep(listOf(it)) }
+    }
+
+    override suspend fun catalogueReleaseInfo(id: String): CatalogueReleaseInfo? {
+        val info = serverJson.decodeFromString<QobuzReleaseInfo>(
+            api.get("album/get", listOf("album_id" to id, "offset" to "0", "limit" to "1")),
+        )
+        return info.takeIf { it.id.isNotBlank() }?.toInfo()
     }
 
     override suspend fun catalogueArtist(id: String): CatalogueProfile = coroutineScope {

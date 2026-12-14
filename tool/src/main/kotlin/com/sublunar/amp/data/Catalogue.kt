@@ -133,6 +133,9 @@ class CatalogueHome(
  * and the pages it leads to. The library stays the account's own favorites.
  */
 interface CatalogueServer {
+    /** A release's facts and the catalogue's words on it, read when asked: its name tapped on its page. */
+    suspend fun catalogueReleaseInfo(id: String): CatalogueReleaseInfo? = null
+
     suspend fun searchCatalogue(query: String, filter: CatalogueFilter, offset: Int): CataloguePage
 
     /** An album's record when it isn't in the library: the album page's card. */
@@ -307,3 +310,6 @@ object PlaylistDrafts {
 
     fun take(name: String): PlaylistDraft? = drafts.remove(name.trim())
 }
+
+/** A release's facts, as its info page lists them, and the catalogue's own words on it (HTML of a few tags). */
+class CatalogueReleaseInfo(val facts: List<Pair<String, String>>, val about: String?)

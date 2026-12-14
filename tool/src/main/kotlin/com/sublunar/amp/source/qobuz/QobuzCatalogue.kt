@@ -1,5 +1,6 @@
 package com.sublunar.amp.source.qobuz
 
+import com.sublunar.amp.data.CatalogueReleaseInfo
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueFilter
@@ -384,3 +385,54 @@ internal const val LABEL_AWARDED = "label:awarded"
 internal fun QobuzReleaseList.toAlbums(): List<Album> = items.filter { it.listed() }.distinctBy { it.id }.map { it.toAlbum() }
 
 internal fun QobuzLabel.toCatalogueLabel() = CatalogueLabel(id.toString(), name.orEmpty())
+
+/** album/get, for a release's info page: what Qobuz's apps show under a release, read leniently. */
+@Serializable
+internal data class QobuzReleaseInfo(
+    val id: String = "",
+    val description: String? = null,
+    val label: QobuzLabel? = null,
+    val genre: QobuzGenre? = null,
+    @SerialName("release_date_original") val releaseDateOriginal: String? = null,
+    val duration: Long = 0,
+    @SerialName("tracks_count") val tracksCount: Int = 0,
+    @SerialName("media_count") val mediaCount: Int = 0,
+    @SerialName("maximum_bit_depth") val bitDepth: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("maximum_sampling_rate") val samplingRate: kotlinx.serialization.json.JsonElement? = null,
+    val copyright: String? = null,
+)
+
+internal fun QobuzReleaseInfo.toInfo(): CatalogueReleaseInfo {
+    fun number(element: kotlinx.serialization.json.JsonElement?): Double? =
+        (element as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.takeIf { it > 0 }
+    val released = releaseDateOriginal?.let { date ->
+        runCatching {
+            java.time.LocalDate.parse(date.take(10))
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH))
+        }.getOrNull()
+    }
+    val length = duration.takeIf { it > 0 }?.let { seconds ->
+        val minutes = (seconds + 30) / 60
+        if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    }
+    val tracks = tracksCount.takeIf { it > 0 }?.let { count ->
+        val songs = if (count == 1) "1 track" else "$count tracks"
+        if (mediaCount > 1) "$songs on $mediaCount discs" else songs
+    }
+    val quality = number(bitDepth)?.let { bits ->
+        val rate = number(samplingRate)?.let { khz -> " / ${if (khz % 1.0 == 0.0) khz.toInt().toString() else khz.toString()} kHz" }.orEmpty()
+        "${bits.toInt()}-bit$rate"
+    }
+    return CatalogueReleaseInfo(
+        facts = listOfNotNull(
+            released?.let { "Released" to it },
+            label?.name?.takeIf { it.isNotBlank() }?.let { "Label" to it },
+            genre?.name?.takeIf { it.isNotBlank() }?.let { "Genre" to it },
+            length?.let { "Length" to it },
+            tracks?.let { "Tracks" to it },
+            quality?.let { "Quality" to it },
+            copyright?.trim()?.takeIf { it.isNotEmpty() }?.let { "Copyright" to it },
+        ),
+        about = description?.takeIf { it.isNotBlank() },
+    )
+}
