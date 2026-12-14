@@ -248,8 +248,6 @@ class LibraryPlaylists(
         if (fetched != null) {
             // The server's list as stored, and as the phone has it shown.
             val shown = withEdits(fetched, edits.read(sourceId), System.currentTimeMillis())
-            probeRepeats("server read", fetched)
-            probeRepeats("with edits", shown)
             _playlists.value = shown
             settings.setCachedPlaylists(sourceId, json.encodeToString(fetched))
             reconcileMembership(d, shown)
@@ -280,16 +278,9 @@ class LibraryPlaylists(
         val cached = runCatching {
             json.decodeFromString<List<Playlist>>(settings.cachedPlaylists(sourceId))
         }.getOrDefault(emptyList())
-        probeRepeats("saved copy", cached)
-        return withEdits(cached, edits.read(sourceId), System.currentTimeMillis()).also { probeRepeats("saved copy with edits", it) }
-    }
-
-    /** TEMPORARY (Lobuz): where a playlist comes to be listed twice. Counts only. */
-    private fun probeRepeats(where: String, list: List<Playlist>) {
-        val repeated = list.groupingBy { it.id }.eachCount().filterValues { it > 1 }
-        if (repeated.isEmpty()) return
-        val made = repeated.keys.count { isPhoneMade(it) }
-        Log.w("LobuzProbe", "playlists: $where lists ${repeated.size} twice ($made phone-made) of ${list.size}")
+            // Once each: a copy saved before the server's list was can hold one twice, and a list keyed by id can't show it.
+            .distinctBy { it.id }
+        return withEdits(cached, edits.read(sourceId), System.currentTimeMillis())
     }
 
     /** Whether edits to [id] are waiting to be sent: the server's copy of it is behind the phone's. */
