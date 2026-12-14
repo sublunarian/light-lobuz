@@ -64,14 +64,14 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
         ListScreen(onBack = { goBack() }, title = "Settings", headingRows = true) {
             ScrollableList {
+                // Lobuz: Account in Sources' place, which went with Sync.
+                if (hasServers) item { TextRow(title = "Account") { go { AccountScreen(it) } } }
                 item { TextRow(title = "Library") { go { LibrarySettingsScreen(it) } } }
                 item { TextRow(title = "Data") { go { CellularScreen(it) } } }
                 if (hasServers) {
                     item { TextRow(title = "Downloads") { go { DownloadSettingsScreen(it) } } }
                 }
                 item { TextRow(title = "About") { go { AboutScreen(it) } } }
-                // Lobuz: in Sources' place, which went with Sync.
-                item { LogOutRow() }
             }
         }
     }
@@ -89,8 +89,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                if (sources.any { it.supportsCatalogue }) item { CatalogueHomeToggle() }
-                if (sources.any { it.supportsCatalogue }) item { CatalogueSearchSwitchToggle() }
                 if (sources.any { it.supportsRatings }) {
                     item {
                         TextRow(title = "Favorites", value = favoriteRating.label(favoriteLikes(sources))) {

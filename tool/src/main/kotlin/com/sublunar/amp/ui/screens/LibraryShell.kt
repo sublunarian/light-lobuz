@@ -107,7 +107,6 @@ fun SimpleLightScreen<*>.LibraryShell() {
     val libraryIndex by LibraryNav.libraryIndex.collectAsState()
     val indexPage by LibraryNav.indexPage.collectAsState()
     val searchActive by LibraryNav.searchActive.collectAsState()
-    val oneListHome = catalogueHomeShown()
     PlayerTheme(library = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -132,8 +131,6 @@ fun SimpleLightScreen<*>.LibraryShell() {
                     onBrowse = { LibraryNav.pressLibrary() },
                     // Only the home list itself: Favorites, Downloaded and Genres keep the way back to it.
                     onHome = libraryIndex && indexPage == IndexPage.HOME,
-                    // Lobuz: the one-list home's More is its sort, so Settings is here.
-                    onSettings = if (oneListHome) ({ go { SettingsScreen(it) } }) else null,
                 )
             }
         }
@@ -169,14 +166,9 @@ private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     }
     // A filter shows as a second line, the title's own staying as it was.
     val filters = tabFilterLine(tab)
-    // Lobuz: a catalogue's library pages search the library from their title.
-    val glass = App.source.collectAsState().value.supportsCatalogue
     AppHeader(
-        title = if (filters == null && !glass) title else null,
-        titleContent = when {
-            glass -> ({ LibrarySearchTitle(title, line = filters) { searchLibrary() } })
-            else -> filters?.let { line -> { TitleCard(title, line) } }
-        },
+        title = if (filters == null) title else null,
+        titleContent = filters?.let { line -> { TitleCard(title, line) } },
         onBack = { LibraryNav.openLibraryIndex(LibraryNav.tabParent) },
         fitTitle = true,
         rightAction = libraryCornerAction(tab.page),
@@ -600,14 +592,6 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
 @Composable
 private fun SimpleLightScreen<*>.LibraryIndex() {
     val page by LibraryNav.indexPage.collectAsState()
-    // Lobuz: the home as one list, while its test is on.
-    if (page.parent == null && catalogueHomeShown()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            IndexHeader(page, corner = catalogueHomeCorner())
-            CatalogueHomeList()
-        }
-        return
-    }
 
     // A Column of its own: the shell hands each page a Box.
     Column(modifier = Modifier.fillMaxSize()) {
@@ -678,23 +662,16 @@ private class IndexEntry(
  * The pages under it are named, with the way back.
  */
 @Composable
-private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderAction? = null) {
+private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage) {
     val source by App.source.collectAsState()
     val sources by App.settings.sources.state.collectAsState()
     val parent = page.parent
-    // Lobuz: a catalogue's library pages search the library from their title.
-    val glass = source.supportsCatalogue && page.kind != IndexPage.Kind.GENRES
     if (parent == null) {
-        val searchable = glass && corner == null && !hasChoice(sources)
         AppHeader(
-            title = "Library".takeUnless { hasChoice(sources) || searchable },
+            title = "Library".takeUnless { hasChoice(sources) },
             fitTitle = true,
-            titleContent = when {
-                hasChoice(sources) -> ({ SourceTitle(source.name) { go { SourcesScreen(it) } } })
-                searchable -> ({ LibrarySearchTitle("Library") { searchWholeLibrary() } })
-                else -> null
-            },
-            rightAction = corner ?: settingsAction(),
+            titleContent = if (hasChoice(sources)) ({ SourceTitle(source.name) { go { SourcesScreen(it) } } }) else null,
+            rightAction = settingsAction(),
         )
         return
     }
@@ -706,16 +683,8 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderActi
     // Under Downloaded, a second line says so, as a narrowed tab's does.
     val narrowed = page.downloaded && page.kind != IndexPage.Kind.HOME
     AppHeader(
-        title = title.takeUnless { narrowed || glass },
-        titleContent = when {
-            glass -> ({
-                LibrarySearchTitle(title, line = HomeCategory.DOWNLOADED.title.takeIf { narrowed }) {
-                    searchLibrary()
-                }
-            })
-            narrowed -> ({ TitleCard(title, HomeCategory.DOWNLOADED.title) })
-            else -> null
-        },
+        title = title.takeUnless { narrowed },
+        titleContent = if (narrowed) ({ TitleCard(title, HomeCategory.DOWNLOADED.title) }) else null,
         onBack = { LibraryNav.openLibraryIndex(parent) },
         fitTitle = true,
         // As on the home list: Downloaded and Favorites are more of its categories.

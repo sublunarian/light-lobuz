@@ -118,7 +118,7 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         LibrarySubPage {
             AppHeader(
                 onBack = { goBack() },
-                titleContent = { LibrarySearchTitle("Labels") { searchLibrary() } },
+                title = "Labels",
                 rightAction = HeaderAction(AppIcons.Sort) {
                     go { CatalogueMoreScreen(it, "Labels", LABELS_SORT, LABEL_SORTS, default = MOST_PRESENT, viewKey = LABELS_VIEW, anchor = LABELS_ANCHOR) }
                 },

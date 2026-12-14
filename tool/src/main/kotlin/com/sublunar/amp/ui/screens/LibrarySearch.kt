@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 
 /** The bar's search button: straight to typing on the page itself, in either layout. */
 internal fun SimpleLightScreen<*>.startSearch() {
-    CatalogueHomeState.searching.value = false
+    LibrarySearchState.searching.value = false
     LibraryNav.openSearch(withKeyboard = true)
 }
 
@@ -100,8 +100,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
     // For the rows' marks, as the lists': what is liked comes with the results.
     val listState = rememberListAnchor("search")
     val catalogue = App.serverClient.collectAsState().value is CatalogueServer
-    // Lobuz: started from the one-list home's search row, the library's alone.
-    val homeSearch by CatalogueHomeState.searching.collectAsState()
+    // Lobuz: switched in the bar to the library's search.
+    val librarySearch by LibrarySearchState.searching.collectAsState()
     // Each new query's results from the top; the same query, come back to from a
     // page it opened, keeps its place.
     LaunchedEffect(live) {
@@ -137,7 +137,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
             query = live,
             // Lobuz: which search this is, while nothing is typed.
             placeholder = when {
-                catalogue && homeSearch -> "Search Library"
+                catalogue && librarySearch -> "Search Library"
                 catalogue -> "Search Qobuz"
                 else -> "Search"
             },
@@ -156,8 +156,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
             // While typing with nothing typed yet, nothing listed: results come
             // with the first keystroke. With the keyboard down it is the results
             // page, "No results" included. A source with a catalogue searches that.
-            if (catalogue && homeSearch) {
-                CatalogueHomeResults(live, lane)
+            if (catalogue && librarySearch) {
+                LibrarySearchResults(live, lane)
             } else if (catalogue) {
                 if (live.isNotBlank()) CatalogueResultsView(live, typing, lane)
             } else if (live.isNotBlank() || !typing) {

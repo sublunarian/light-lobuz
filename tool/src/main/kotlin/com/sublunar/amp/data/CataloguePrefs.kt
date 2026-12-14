@@ -17,8 +17,8 @@ import java.io.File
 
 /**
  * Lobuz's own choices, kept in a file of their own rather than among Amp's
- * settings: how each catalogue list is sorted and shown, which filters the
- * library home offers. Remembered for good, each by its key.
+ * settings: how each catalogue list is sorted and shown. Remembered for good,
+ * each by its key.
  */
 object CataloguePrefs {
     private var file: File? = null
@@ -33,7 +33,16 @@ object CataloguePrefs {
         state.value = runCatching {
             file?.takeIf { it.exists() }?.readText()?.let { serverJson.decodeFromString(SERIALIZER, it) }
         }.onFailure { Log.w("AmpLife", "Lobuz choices unread: ${it.logName()}") }.getOrNull().orEmpty()
+        // ONE-SHOT, out again once installed: the dropped home and search tests' choices.
+        val retired = state.value.keys.filter { it in RETIRED || it.startsWith("home.sort.") || it.startsWith("home.view.") }
+        if (retired.isNotEmpty()) {
+            state.value = state.value - retired.toSet()
+            runCatching { file?.writeText(serverJson.encodeToString(SERIALIZER, state.value)) }
+            Log.i("AmpLife", "Lobuz choices: ${retired.size} retired")
+        }
     }
+
+    private val RETIRED = setOf("home.test", "home.chips", "home.picked", "search.switch")
 
     fun set(key: String, value: String) {
         state.update { it + (key to value) }
