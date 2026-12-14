@@ -1,6 +1,5 @@
 package com.sublunar.amp.ui.screens
 
-import com.thelightphone.sdk.ui.LightBottomBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -30,10 +29,8 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,7 +41,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import com.sublunar.amp.App
-import com.sublunar.amp.data.ArtistCredit
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.ui.components.AppHeader
@@ -230,16 +226,12 @@ internal fun SimpleLightScreen<*>.SearchView() {
                 ListScrollBar(listState)
             }
         }
-        // Lobuz: the switch test's bar — which search this is, and the switch — under the keys,
-        // and at the foot with the keyboard away.
-        val showResults = { LibraryNav.typing.value = false }
-        val switchBar = if (catalogue) searchSwitchButtons(onSearch = if (typing) showResults else backToTyping) else null
         if (typing) {
+            val showResults = { LibraryNav.typing.value = false }
             // Return puts the keyboard away to show the results, "No results"
             // included (nothing typed too), so the bar is back to choose from.
-            SearchKeyboard(state, bar = switchBar, onReturn = showResults)
-        } else if (switchBar != null) {
-            LightBottomBar(items = switchBar)
+            // Lobuz: with the switch test, the keys' bar says which search, and switches it.
+            SearchKeyboard(state, bar = if (catalogue) searchSwitchButtons(onSearch = showResults) else null, onReturn = showResults)
         }
     }
 }
