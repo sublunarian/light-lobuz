@@ -110,7 +110,7 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
             AppHeader(
                 onBack = { goBack() },
                 title = "Labels",
-                rightAction = HeaderAction(AppIcons.More) {
+                rightAction = HeaderAction(AppIcons.Sort) {
                     go { CatalogueMoreScreen(it, "Labels", LABELS_SORT, LABEL_SORTS, default = MOST_PRESENT, viewKey = LABELS_VIEW, anchor = LABELS_ANCHOR) }
                 },
             )

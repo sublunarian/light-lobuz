@@ -653,7 +653,7 @@ class CatalogueReleasesScreen(
             AppHeader(
                 onBack = { goBack() },
                 title = title,
-                rightAction = HeaderAction(AppIcons.More) {
+                rightAction = HeaderAction(AppIcons.Sort) {
                     go { CatalogueMoreScreen(it, title, sortKey, sorts, viewKey = RELEASES_VIEW, anchor = anchor) }
                 },
             )
