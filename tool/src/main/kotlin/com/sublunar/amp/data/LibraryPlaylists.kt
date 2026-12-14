@@ -865,7 +865,8 @@ class LibraryPlaylists(
         }
         sentIds[phoneId] = made
         storeMembership(d, made, edit.trackIds, fresh = false)
-        _playlists.update { list -> list.map { if (it.id == phoneId) it.copy(id = made) else it } }
+        // A read of the server's list just now may hold it already: once, or a list keyed by id can't show it.
+        _playlists.update { list -> list.map { if (it.id == phoneId) it.copy(id = made) else it }.distinctBy { it.id } }
     }
 
     /**
