@@ -605,9 +605,9 @@ internal class RadioStarter {
 
 /**
  * All of an artist's releases of one kind: a row's See All. Newest first, or
- * most played first, either way round, as More chooses; a list, or covers two
- * across. The view is every release page's, the order each kind's own. A
- * label's ([labelId]) come in its own order, with no other to choose.
+ * most played first, either way round, as More chooses; a list, or covers in a grid
+ * across. The view is every release page's, the order each kind's own, a
+ * label's ([labelId]) as an artist's.
  */
 class CatalogueReleasesScreen(
     sealed: SealedLightActivity,
@@ -624,8 +624,8 @@ class CatalogueReleasesScreen(
     @Composable
     override fun Content() {
         val sortKey = "releases.sort.$key"
-        val sorts = if (labelId == null) RELEASE_SORTS else emptyList()
-        val sort = if (labelId == null) rememberCatalogueSort(sortKey, RELEASE_SORTS.first()) else CatalogueSort("", reversed = false)
+        val sorts = RELEASE_SORTS
+        val sort = rememberCatalogueSort(sortKey, RELEASE_SORTS.first())
         val view = rememberCatalogueView(RELEASES_VIEW)
         val byPopularity = sort.id == POPULARITY
         LaunchedEffect(byPopularity) {
@@ -634,7 +634,7 @@ class CatalogueReleasesScreen(
             try {
                 val read = when {
                     catalogue == null -> null
-                    labelId != null -> catalogue.catalogueLabelReleases(labelId, key)
+                    labelId != null -> catalogue.catalogueLabelReleases(labelId, key, byPopularity)
                     else -> catalogue.catalogueReleases(artistId, key, byPopularity)
                 }
                 lists[byPopularity] = read ?: return@LaunchedEffect run { failed.value = true }

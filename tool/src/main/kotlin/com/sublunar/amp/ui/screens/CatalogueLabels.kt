@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.data.titleKey
+import com.sublunar.amp.ui.components.indexLetterOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +107,6 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         val shown = library.value
         val labels = remember(shown, sort) { shown?.let { sortedLabels(it, sort) } }
         val photosHidden by App.hideArtistImages.collectAsState()
-        val listState = rememberListAnchor(LABELS_ANCHOR)
         LibrarySubPage {
             AppHeader(
                 onBack = { goBack() },
@@ -118,14 +119,22 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 labels == null && failed.value -> EmptyState("Qobuz didn't answer")
                 labels == null -> CenteredNote("Loading…")
                 labels.isEmpty() -> EmptyState("No labels in your library")
-                view == CatalogueView.GRID -> ScrollableList(state = listState) {
-                    catalogueGrid(labels, key = { it.id }) { label, cell ->
-                        ShelfTile(label.imageId, label.name, "", cell, photosHidden, round = true) { open(label) }
+                else -> {
+                    val grid = view == CatalogueView.GRID
+                    // By name, the A–Z strip, a letter for each row.
+                    val letters = if (sort.id != ALPHABETICAL.id) emptyList() else {
+                        (if (grid) labels.chunked(GRID_ACROSS).map { it.first() } else labels).map { indexLetterOf(titleKey(it.name)) }
                     }
-                }
-                else -> ScrollableList(state = listState) {
-                    items(labels, key = { it.id }) { label ->
-                        ArtistRow(name = label.name, imageId = label.imageId, onClick = { open(label) })
+                    IndexedList(anchor = LABELS_ANCHOR, letters = letters, headerCount = 0, reversed = sort.reversed) {
+                        if (grid) {
+                            catalogueGrid(labels, key = { it.id }) { label, cell ->
+                                ShelfTile(label.imageId, label.name, "", cell, photosHidden, round = true) { open(label) }
+                            }
+                        } else {
+                            items(labels, key = { it.id }) { label ->
+                                ArtistRow(name = label.name, imageId = label.imageId, onClick = { open(label) })
+                            }
+                        }
                     }
                 }
             }
@@ -139,7 +148,7 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
 
 /** [library]'s labels in [sort]'s order: each order's natural way, or against it. */
 private fun sortedLabels(library: CatalogueLibrary, sort: CatalogueSort): List<CatalogueLabel> {
-    val byName = compareBy<CatalogueLabel> { it.name.lowercase() }
+    val byName = compareBy<CatalogueLabel> { titleKey(it.name) }
     val natural = when (sort.id) {
         RECENTLY_ADDED.id -> compareByDescending<CatalogueLabel> { library.addedAt["lb-${it.id}"] ?: 0L }.then(byName)
         RECENTLY_PLAYED.id -> compareByDescending<CatalogueLabel> { library.playedAt["lb-${it.id}"] ?: 0L }.then(byName)

@@ -673,16 +673,30 @@ class QobuzClient(
     }
 
     /** All of a label's releases, or its critics' picks: as many as Qobuz lists, five pages at most. */
-    override suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> {
+    /** Newest first, sorted here; or most played first, as Qobuz ranks them ("relevant", as an artist's). */
+    override suspend fun catalogueLabelReleases(labelId: String, key: String, byPopularity: Boolean): List<Album> {
         val path = if (key == LABEL_AWARDED) "label/getAwardedReleases" else "label/getAlbums"
         val all = ArrayList<QobuzPageAlbum>()
+        val sort = if (byPopularity) listOf("sort" to "relevant") else emptyList()
         do {
             val page = serverJson.decodeFromString<QobuzReleaseList>(
-                api.get(path, listOf("label_id" to labelId, "offset" to "${all.size}", "limit" to "$RELEASES_PAGE")),
+                api.get(path, listOf("label_id" to labelId, "offset" to "${all.size}", "limit" to "$RELEASES_PAGE") + sort),
             )
             all += page.items
         } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
-        return QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
+        val albums = QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
+        if (byPopularity) probeLabelSort(path, labelId, albums)
+        return if (byPopularity) albums else albums.sortedByDescending { it.releaseDate }
+    }
+
+    /** TEMPORARY: whether Qobuz ranks a label's releases when asked, by the first ids of both orders. */
+    private suspend fun probeLabelSort(path: String, labelId: String, ranked: List<Album>) {
+        runCatching {
+            val plain = serverJson.decodeFromString<QobuzReleaseList>(
+                api.get(path, listOf("label_id" to labelId, "offset" to "0", "limit" to "10")),
+            ).toAlbums().take(10).map { it.id }
+            Log.i("LobuzProbe", "label releases: relevant differs from plain = ${ranked.take(10).map { it.id } != plain}")
+        }
     }
 
     override suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> {
@@ -754,6 +768,9 @@ class QobuzClient(
             artistsOf["tr-${track.id}"] = listOfNotNull(track.performer, track.album?.artist)
                 .filter { it.id != 0L }.mapTo(HashSet()) { it.id.toString() }
         }
+        val releasedAt = HashMap<String, Long>()
+        releases.forEach { album -> album.releasedAt?.let { releasedAt["al-${album.id}"] = it * 1000 } }
+        tracks.forEach { track -> track.album?.releasedAt?.let { releasedAt["tr-${track.id}"] = it * 1000 } }
         val addedAt = HashMap<String, Long>()
         trackRows.forEach { (hit, at) -> addedAt[hit.key] = at }
         releaseRows.forEach { (hit, at) -> addedAt[hit.key] = at }
@@ -778,6 +795,7 @@ class QobuzClient(
             playedAt = played,
             labelOf = labelOf,
             artistsOf = artistsOf,
+            releasedAt = releasedAt,
         )
     }
 

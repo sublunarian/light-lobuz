@@ -366,7 +366,7 @@ internal fun SimpleLightScreen<*>.CatalogueHomeList() {
                                 cell,
                                 if (entry.chip == HomeChip.ARTISTS) photosHidden else coversHidden,
                                 round = person,
-                            ) { open(entry.hit, tracks) }
+                            ) { openHit(entry.hit, tracks) }
                         }
                     } else {
                         items(shown.list, key = { it.hit.key }) { entry ->
@@ -384,7 +384,7 @@ internal fun SimpleLightScreen<*>.CatalogueHomeList() {
     }
 }
 
-private fun artOf(hit: CatalogueHit): String? = when (hit) {
+internal fun artOf(hit: CatalogueHit): String? = when (hit) {
     is CatalogueHit.OfRelease -> hit.album.coverArtId
     is CatalogueHit.OfTrack -> hit.track.coverArtId
     is CatalogueHit.OfPlaylist -> hit.playlist.coverArtId
@@ -393,7 +393,7 @@ private fun artOf(hit: CatalogueHit): String? = when (hit) {
 }
 
 /** A tile's tap: what a list row would do. */
-private fun SimpleLightScreen<*>.open(hit: CatalogueHit, tracks: List<Track>) {
+internal fun SimpleLightScreen<*>.openHit(hit: CatalogueHit, tracks: List<Track>) {
     when (hit) {
         is CatalogueHit.OfRelease -> openAlbum(hit.album.id, Parent.Here)
         is CatalogueHit.OfTrack -> playFromRow(tracks, tracks.indexOf(hit.track))

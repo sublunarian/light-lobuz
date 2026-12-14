@@ -103,6 +103,8 @@ class CatalogueLibrary(
     val labelOf: Map<String, String> = emptyMap(),
     /** The artists each track and release added is by, by its key: its own and its release's. */
     val artistsOf: Map<String, Set<String>> = emptyMap(),
+    /** When each track and release added came out, by its key, in ms: a track's its release's. */
+    val releasedAt: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -145,7 +147,7 @@ interface CatalogueServer {
     suspend fun catalogueLabel(id: String): CatalogueProfile
 
     /** All of a label's releases in one of its page's sections, by the section's key. */
-    suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> = emptyList()
+    suspend fun catalogueLabelReleases(labelId: String, key: String, byPopularity: Boolean = false): List<Album> = emptyList()
 
     /** All of the catalogue's playlists of a label. */
     suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> = emptyList()

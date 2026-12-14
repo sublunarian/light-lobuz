@@ -832,6 +832,7 @@ private val LIKED_ORDER = listOf(LibraryTab.ARTISTS, LibraryTab.ALBUMS, LibraryT
 /** The home's categories a catalogue lists itself, in [CatalogueLibraryScreen]. */
 private val CATALOGUE_LISTS = setOf(
     HomeCategory.RECENT,
+    HomeCategory.PLAYLISTS,
     HomeCategory.SONGS,
     HomeCategory.ALBUMS,
     HomeCategory.ARTISTS,

@@ -243,7 +243,8 @@ internal fun QobuzPlaylist.toPlaylist(userId: String): Playlist = Playlist(
     id = id.toString(),
     name = name,
     coverArtId = (images300 + images + imageRectangle).firstOrNull(),
-    createdAt = createdAt * 1000,
+    // Added to the library: made here, or followed — a followed playlist's own making is another listener's.
+    createdAt = (subscribedAt ?: createdAt) * 1000,
     updatedAt = updatedAt * 1000,
     trackIds = emptyList(),
     // Another listener's playlist, followed: Qobuz takes no edits to it from this account.
