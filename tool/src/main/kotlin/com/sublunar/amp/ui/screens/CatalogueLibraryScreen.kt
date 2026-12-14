@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Catalogue
-import com.sublunar.amp.data.ArtistCredit
 import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLibrary
@@ -76,19 +75,9 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         }
     }
 
-    /**
-     * An artist from the library: what of theirs was added, under their name as
-     * the records or the songs credit it, with the way to their whole page. One
-     * only followed, with nothing added, opens that page.
-     */
+    /** An artist from the library: what of theirs was added, with the way to their whole page. */
     private fun openLibraryArtist(artist: CatalogueArtist) {
-        val credit = listOf(ArtistCredit.ALBUM, ArtistCredit.SONG)
-            .firstOrNull { App.library.tracksForArtist(artist.name, it).isNotEmpty() }
-        if (credit == null) {
-            openCatalogueArtist(artist.id, artist.name)
-        } else {
-            go { ArtistDetailScreen(it, artist.name, credit, catalogueId = artist.id) }
-        }
+        go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) }
     }
 
     private suspend fun CatalogueServer.read(): List<CatalogueHit> = when (category) {

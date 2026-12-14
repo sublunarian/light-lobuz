@@ -259,7 +259,7 @@ class CatalogueArtistScreen(
 
 /** Their photo from the catalogue, or null for none: artwork off, no picture, or one that won't load. */
 @Composable
-private fun SimpleLightScreen<*>.rememberCataloguePhoto(name: String, imageId: String?): ArtistPhoto? {
+internal fun SimpleLightScreen<*>.rememberCataloguePhoto(name: String, imageId: String?): ArtistPhoto? {
     val hidden by App.hideArtistPhoto.collectAsState()
     val sizePx = with(LocalDensity.current) { px(ARTIST_PHOTO_PX).roundToPx() }
     val photo = rememberArtworkLoad(imageId.takeIf { !hidden }, sizePx, ArtworkNeed.FOCUSED)
