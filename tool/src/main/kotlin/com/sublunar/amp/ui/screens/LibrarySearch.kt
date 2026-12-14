@@ -135,6 +135,12 @@ internal fun SimpleLightScreen<*>.SearchView() {
     Column(Modifier.fillMaxSize()) {
         SearchHeader(
             query = live,
+            // Lobuz: which search this is, while nothing is typed.
+            placeholder = when {
+                catalogue && homeSearch -> "Search Library"
+                catalogue -> "Search Qobuz"
+                else -> "Search"
+            },
             // While typing, where the next key lands; a tap or drag in the
             // field moves it, raising the keyboard if it was down.
             cursor = if (typing) state.selection.min else null,
@@ -243,6 +249,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
 @Composable
 private fun SearchHeader(
     query: String,
+    /** Shown while [query] is empty. */
+    placeholder: String,
     /** Where the cursor is drawn in [query]; null draws none. */
     cursor: Int?,
     /** Moves the cursor to a tapped spot in the query; null leaves taps to [onEdit]. */
@@ -274,7 +282,7 @@ private fun SearchHeader(
                 .appClickable(onClick = onEdit),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            QueryField(query, cursor, onPlaceCursor, centred, Modifier.weight(1f))
+            QueryField(query, placeholder, cursor, onPlaceCursor, centred, Modifier.weight(1f))
         }
         // Centred, the right square matches the arrow's; otherwise the query
         // runs to the list's edge.
@@ -290,6 +298,7 @@ private fun SearchHeader(
 @Composable
 private fun QueryField(
     query: String,
+    placeholder: String,
     cursor: Int?,
     onPlaceCursor: ((Int) -> Unit)?,
     centred: Boolean,
@@ -328,7 +337,7 @@ private fun QueryField(
     ) {
         Box(Modifier.onPlaced { textLeft = it.positionInParent().x }) {
             AppText(
-                text = query.ifEmpty { "Search" },
+                text = query.ifEmpty { placeholder },
                 size = pxSp(SEARCH_TEXT_PX),
                 lineHeight = pxSp(ROW_TITLE_LINE_PX),
                 maxLines = 1,
