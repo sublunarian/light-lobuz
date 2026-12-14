@@ -174,7 +174,7 @@ private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     AppHeader(
         title = if (filters == null && !glass) title else null,
         titleContent = when {
-            glass -> ({ LibrarySearchTitle(title, line = filters) { searchLibrary(tabHits(tab)) } })
+            glass -> ({ LibrarySearchTitle(title, line = filters) { searchLibrary() } })
             else -> filters?.let { line -> { TitleCard(title, line) } }
         },
         onBack = { LibraryNav.openLibraryIndex(LibraryNav.tabParent) },
@@ -710,7 +710,7 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderActi
         titleContent = when {
             glass -> ({
                 LibrarySearchTitle(title, line = HomeCategory.DOWNLOADED.title.takeIf { narrowed }) {
-                    searchLibrary(downloadedHits(likedOnly = page.kind == IndexPage.Kind.FAVORITES))
+                    searchLibrary()
                 }
             })
             narrowed -> ({ TitleCard(title, HomeCategory.DOWNLOADED.title) })

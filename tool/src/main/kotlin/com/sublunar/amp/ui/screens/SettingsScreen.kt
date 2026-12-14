@@ -89,6 +89,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
             ScrollableList {
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
                 if (sources.any { it.supportsCatalogue }) item { CatalogueHomeToggle() }
+                if (sources.any { it.supportsCatalogue }) item { CatalogueSearchSwitchToggle() }
                 if (sources.any { it.supportsRatings }) {
                     item {
                         TextRow(title = "Favorites", value = favoriteRating.label(favoriteLikes(sources))) {

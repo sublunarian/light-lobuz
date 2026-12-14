@@ -121,10 +121,12 @@ fun CatalogueHomeToggle() {
 
 /** What the home shows, and whether a search is the library's and what it looks through: see [CatalogueHomeResults]. */
 internal object CatalogueHomeState {
-    /** Set by a library page's search, cleared by the footer's: Qobuz's again. */
+    /** Set by a library page's search or the footer's switch; cleared by the footer's search: Qobuz's again. */
     val searching = MutableStateFlow(false)
-    val pool = MutableStateFlow<List<HomeEntry>>(emptyList())
-    val scope = MutableStateFlow<List<HomeEntry>>(emptyList())
+
+    /** The whole library, marked for the chips, for its search; and the chips picked there (none: all of it). */
+    val searchData = MutableStateFlow<HomeData?>(null)
+    val searchPicked = MutableStateFlow<Set<HomeChip>>(emptySet())
 
     /** The last read, so the home opens at once on what it showed. */
     @Volatile var home: CatalogueHome? = null
@@ -143,7 +145,7 @@ internal class HomeEntry(
 )
 
 /** What the library holds, and what was bought: Purchased chooses which a filter reads. */
-private class HomeData(val owned: List<HomeEntry>, val bought: List<HomeEntry>) {
+internal class HomeData(val owned: List<HomeEntry>, val bought: List<HomeEntry>) {
 
     /**
      * The kinds picked (all of them, none picked) from the library, or from
@@ -329,7 +331,6 @@ internal fun SimpleLightScreen<*>.CatalogueHomeList() {
             val dimmed = HomeChip.entries.filterTo(mutableSetOf()) { it !in picked && data.matching(picked + it).isEmpty() }
             HomeResult(list, dimmed)
         }
-        CatalogueHomeState.pool.value = value?.list.orEmpty()
     }
     val coversHidden by App.hideListArtwork.collectAsState()
     val photosHidden by App.hideArtistImages.collectAsState()
@@ -410,7 +411,7 @@ private fun ChipRow(
     picked: Set<HomeChip>,
     dimmed: Set<HomeChip>,
     onChip: (HomeChip) -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (() -> Unit)?,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(top = px(CHIP_ROW_TOP_PX), bottom = px(CHIP_ROW_BOTTOM_PX)),
@@ -420,7 +421,7 @@ private fun ChipRow(
         items(chips, key = { it.name }) { chip ->
             Chip(chip.title, picked = chip in picked, enabled = chip in picked || chip !in dimmed) { onChip(chip) }
         }
-        item(key = "edit") { Chip("Edit Filters", picked = false, enabled = true, onClick = onEdit) }
+        if (onEdit != null) item(key = "edit") { Chip("Edit Filters", picked = false, enabled = true, onClick = onEdit) }
     }
 }
 
@@ -463,53 +464,117 @@ private fun HomeSearchRow() {
             )
         },
     ) {
-        CatalogueHomeState.scope.value = CatalogueHomeState.pool.value
-        CatalogueHomeState.searching.value = true
-        LibraryNav.openSearch(withKeyboard = true)
+        searchWholeLibrary()
     }
 }
 
 /**
- * The library's search from a library page: what that page lists, by title or
- * by artist. The footer's search is Qobuz's again.
+ * The library's search: all of it, by title, or a song's or release's by its
+ * artist, narrowed by the chips over it — any number at once, as on the home.
  */
 @Composable
 internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) {
-    if (query.isBlank()) return
-    val pool by CatalogueHomeState.scope.collectAsState()
-    val found = remember(query, pool) {
-        val wanted = query.trim().lowercase()
-        pool.filter { wanted in it.title.lowercase() || wanted in it.subtitle.lowercase() }
-    }
-    if (found.isEmpty()) {
-        EmptyState("No results")
-        return
+    val data by CatalogueHomeState.searchData.collectAsState()
+    val picked by CatalogueHomeState.searchPicked.collectAsState()
+    val prefs by CataloguePrefs.values.collectAsState()
+    val chips = remember(prefs[HOME_CHIPS]) { chipLayout(prefs[HOME_CHIPS]).let { (order, shown) -> order.filter { it in shown } } }
+    val wanted = query.trim().lowercase()
+    val found = remember(wanted, data, picked) {
+        if (wanted.isEmpty()) {
+            emptyList()
+        } else {
+            data?.matching(picked).orEmpty().filter { entry ->
+                val byWho = entry.chip == HomeChip.TRACKS || entry.chip == HomeChip.RELEASES
+                wanted in entry.title.lowercase() || (byWho && wanted in entry.subtitle.lowercase())
+            }
+        }
     }
     val tracks = found.mapNotNull { (it.hit as? CatalogueHit.OfTrack)?.track }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(end = px(LIST_EDGE_PX))) {
-        items(found, key = { it.hit.key }) { entry ->
-            CatalogueHitRow(
-                entry.hit,
-                kind = true,
-                modifier = Modifier.padding(end = lane),
-                onArtist = { artist ->
-                    // One of the phone's own (under Downloaded) is known by name alone.
-                    if (artist.id.isEmpty()) {
-                        openArtist(artist.name, Parent.tab(LibraryTab.ARTISTS))
-                    } else {
-                        go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) }
+    Column(Modifier.fillMaxSize()) {
+        ChipRow(chips, picked, dimmed = emptySet(), onChip = { chip ->
+            CatalogueHomeState.searchPicked.value = if (chip in picked) picked - chip else picked + chip
+        }, onEdit = null)
+        Box(Modifier.weight(1f)) {
+            when {
+                wanted.isEmpty() -> Unit
+                data == null -> CenteredNote("Loading…")
+                found.isEmpty() -> EmptyState("No results")
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(end = px(LIST_EDGE_PX))) {
+                    items(found, key = { it.hit.key }) { entry ->
+                        CatalogueHitRow(
+                            entry.hit,
+                            kind = true,
+                            modifier = Modifier.padding(end = lane),
+                            onArtist = { artist -> go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) } },
+                            onLabel = { label -> go { CatalogueLibraryArtistScreen(it, label.id, label.name, label.imageId, label = true) } },
+                        ) { track ->
+                            // From the home a song found is a search finished, as in the library's own search;
+                            // over a page, back from the player returns to what was found.
+                            if (this@CatalogueHomeResults !is LibrarySearchScreen) LibraryNav.closeSearch()
+                            playFromRow(tracks, tracks.indexOf(track))
+                        }
                     }
-                },
-                onLabel = { label -> go { CatalogueLibraryArtistScreen(it, label.id, label.name, label.imageId, label = true) } },
-            ) { track ->
-                // From the home a song found is a search finished, as in the library's own search;
-                // over a page, back from the player returns to what was found.
-                if (this@CatalogueHomeResults !is LibrarySearchScreen) LibraryNav.closeSearch()
-                playFromRow(tracks, tracks.indexOf(track))
+                }
             }
         }
     }
 }
+
+/** The whole library as its search reads it, from [home] and what is on the phone now. */
+internal fun librarySearchData(home: CatalogueHome): HomeData = homeData(
+    home,
+    App.library.downloadedTrackIds.value,
+    App.library.fullTracks.value,
+    App.playlists.allPlaylists.value,
+    App.settings.playlistPlays.state.value[App.source.value.id].orEmpty(),
+)
+
+/** TEST: one search, from the footer, switched between Qobuz's and the library's there; no glass in headers. */
+private const val SEARCH_SWITCH = "search.switch"
+
+/** Whether the switch test is on: a catalogue's, switched on in Settings. */
+@Composable
+fun searchSwitchShown(): Boolean {
+    val source by App.source.collectAsState()
+    return source.supportsCatalogue && CataloguePrefs.values.collectAsState().value[SEARCH_SWITCH] == "on"
+}
+
+/** Its switch, for Settings > Library. */
+@Composable
+fun CatalogueSearchSwitchToggle() {
+    val on = CataloguePrefs.values.collectAsState().value[SEARCH_SWITCH] == "on"
+    ToggleRow("Search Switch Test", on, subtitle = "One search, Qobuz or Library") {
+        CataloguePrefs.set(SEARCH_SWITCH, if (on) "off" else "on")
+    }
+}
+
+/**
+ * The search page's foot, with the switch test on: which search this is, in
+ * the middle, and the switch between them at the right. Qobuz's first.
+ */
+@Composable
+internal fun CatalogueSearchFooter() {
+    if (!searchSwitchShown()) return
+    val library by CatalogueHomeState.searching.collectAsState()
+    val flip = { if (library) CatalogueHomeState.searching.value = false else prepareLibrarySearch() }
+    ActionBar(
+        centre = {
+            Box(Modifier.appClickable(onClick = flip).padding(px(SWITCH_LABEL_PAD_PX))) {
+                AppText(
+                    if (library) "SEARCH LIBRARY" else "SEARCH QOBUZ",
+                    pxSp(LightType.DETAIL_PX),
+                    lineHeight = pxSp(LightType.DETAIL_LINE_PX),
+                    role = TextRole.Detail,
+                    maxLines = 1,
+                )
+            }
+        },
+        end = { BarButton(flip) { ToggleMark(library) } },
+    )
+}
+
+/** Around the footer's words, a finger's worth to tap. */
+private const val SWITCH_LABEL_PAD_PX = 24
 
 /** Edit Filters: each chip shown or not, those shown in the order dragged. */
 class HomeFiltersScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {

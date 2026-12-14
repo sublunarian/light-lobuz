@@ -84,7 +84,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         LibrarySubPage {
             AppHeader(
                 onBack = { goBack() },
-                titleContent = { LibrarySearchTitle(category.title) { searchLibrary(shown.orEmpty()) } },
+                titleContent = { LibrarySearchTitle(category.title) { searchLibrary() } },
                 rightAction = HeaderAction(AppIcons.Sort) {
                     go { CatalogueMoreScreen(it, category.title, sortKey, sorts.options, viewKey = viewKey, anchor = anchor, default = sorts.default) }
                 },
