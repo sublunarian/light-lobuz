@@ -88,13 +88,13 @@ class CapabilitySnapshotTest {
             LOCAL, neither: Y...Y.Y.Y - | -
             LOCAL, MP3 only: Y.....Y.Y - | -
             LOCAL, no conversions: Y.....Y.Y - | -
-            QOBUZ, never asked: Y.Y...... raw mp3 | mp3
-            QOBUZ, nothing missing: Y.Y...... raw mp3 | mp3
-            QOBUZ, no probes: Y.Y...... raw mp3 | mp3
-            QOBUZ, no copies: Y.Y.Y.... raw mp3 | mp3
-            QOBUZ, neither: Y.Y.Y.... raw mp3 | mp3
-            QOBUZ, MP3 only: Y.Y...... raw mp3 | mp3
-            QOBUZ, no conversions: Y.Y...... raw | -
+            QOBUZ, never asked: Y.YY.YY.. raw mp3 | raw mp3
+            QOBUZ, nothing missing: Y.YY.YY.. raw mp3 | raw mp3
+            QOBUZ, no probes: Y.YY.YY.. raw mp3 | raw mp3
+            QOBUZ, no copies: Y.YYY.Y.. raw mp3 | raw mp3
+            QOBUZ, neither: Y.YYY.Y.. raw mp3 | raw mp3
+            QOBUZ, MP3 only: Y.YY.YY.. raw mp3 | raw mp3
+            QOBUZ, no conversions: Y.YY.YY.. raw | raw
             """.trimIndent(),
             snapshot.joinToString("\n"),
         )

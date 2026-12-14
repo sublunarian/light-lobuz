@@ -97,7 +97,7 @@ class SettingsKeysTest {
                 "pref.hideArtistImages" to false,
                 "pref.artworkMode" to "NONE",
                 "pref.homeCategories" to
-                    "PURCHASED,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,FAVORITES,FOLLOWING,DOWNLOADED,-GENRES",
+                    "PURCHASED,RECENT,PLAYLISTS,SONGS,ALBUMS,ARTISTS,LABELS,FAVORITES,FOLLOWING,DOWNLOADED,-GENRES",
                 "pref.radioAfterQueue" to false,
             ),
             store.all(),

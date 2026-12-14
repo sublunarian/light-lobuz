@@ -1,8 +1,8 @@
 package com.sublunar.amp.data
 
-import android.util.Log
 import com.sublunar.amp.data.db.LibraryDao
 import com.sublunar.amp.data.db.toEntity
+import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import kotlinx.coroutines.CancellationException
 

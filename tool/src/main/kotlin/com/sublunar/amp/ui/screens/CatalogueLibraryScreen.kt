@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.CatalogueArtist
+import com.sublunar.amp.data.CatalogueLabel
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLibrary
 import com.sublunar.amp.data.CatalogueServer
@@ -65,7 +66,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                         items(shown, key = { it.key }) { hit ->
                             // In the mixed lists, each row says what it is.
                             val kind = category in MIXED
-                            CatalogueHitRow(hit, kind = kind, onArtist = ::openLibraryArtist) { track ->
+                            CatalogueHitRow(hit, kind = kind, onArtist = ::openLibraryArtist, onLabel = ::openLibraryLabel) { track ->
                                 playFromRow(tracks, tracks.indexOf(track))
                             }
                         }
@@ -78,6 +79,11 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
     /** An artist from the library: what of theirs was added, with the way to their whole page. */
     private fun openLibraryArtist(artist: CatalogueArtist) {
         go { CatalogueLibraryArtistScreen(it, artist.id, artist.name, artist.imageId) }
+    }
+
+    /** A label from the library: what of it was added, with the way to its whole page. */
+    private fun openLibraryLabel(label: CatalogueLabel) {
+        go { CatalogueLibraryArtistScreen(it, label.id, label.name, label.imageId, label = true) }
     }
 
     private suspend fun CatalogueServer.read(): List<CatalogueHit> = when (category) {

@@ -23,6 +23,7 @@ import com.sublunar.amp.App
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueHit
+import com.sublunar.amp.data.CatalogueLabel
 import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.FavoriteRule
 import com.sublunar.amp.data.Track
@@ -30,6 +31,7 @@ import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.AppIcons
+import com.sublunar.amp.ui.components.LabelSymbol
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtistRow
 import com.sublunar.amp.ui.components.CenteredNote
@@ -206,6 +208,8 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
     modifier: Modifier = Modifier,
     /** Where an artist opens, when not their catalogue page. */
     onArtist: ((CatalogueArtist) -> Unit)? = null,
+    /** Where a label opens, when not its catalogue page. */
+    onLabel: ((CatalogueLabel) -> Unit)? = null,
     /** Which songs have a heart on their row: liked ones, in the lists Qobuz's app marks them in. */
     heart: (Track) -> Boolean = { false },
     onTrack: (Track) -> Unit,
@@ -220,10 +224,10 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
         is CatalogueHit.OfLabel -> TrackRow(
             title = hit.label.name,
             subtitle = "Label",
-            coverArtId = null,
-            fallback = AppIcons.Album,
+            coverArtId = hit.label.imageId,
+            fallback = LabelSymbol,
             modifier = modifier,
-            onClick = { openCatalogueLabel(hit.label.id, hit.label.name) },
+            onClick = { onLabel?.invoke(hit.label) ?: openCatalogueLabel(hit.label.id, hit.label.name) },
         )
         is CatalogueHit.OfRelease -> TrackRow(
             title = hit.album.title,
