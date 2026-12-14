@@ -485,15 +485,13 @@ internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) 
     val prefs by CataloguePrefs.values.collectAsState()
     val chips = remember(prefs[HOME_CHIPS]) { chipLayout(prefs[HOME_CHIPS]).let { (order, shown) -> order.filter { it in shown } } }
     val wanted = query.trim().lowercase()
+    // Nothing, filters included, until something is typed: as Qobuz's search.
+    if (wanted.isEmpty()) return
     val found = remember(wanted, data, picked, switched, filter) {
-        if (wanted.isEmpty()) {
-            emptyList()
-        } else {
-            val pool = if (switched) data?.matching(emptySet()).orEmpty().filter { it.fits(filter) } else data?.matching(picked).orEmpty()
-            pool.filter { entry ->
-                val byWho = entry.chip == HomeChip.TRACKS || entry.chip == HomeChip.RELEASES
-                wanted in entry.title.lowercase() || (byWho && wanted in entry.subtitle.lowercase())
-            }
+        val pool = if (switched) data?.matching(emptySet()).orEmpty().filter { it.fits(filter) } else data?.matching(picked).orEmpty()
+        pool.filter { entry ->
+            val byWho = entry.chip == HomeChip.TRACKS || entry.chip == HomeChip.RELEASES
+            wanted in entry.title.lowercase() || (byWho && wanted in entry.subtitle.lowercase())
         }
     }
     val tracks = found.mapNotNull { (it.hit as? CatalogueHit.OfTrack)?.track }
@@ -507,7 +505,6 @@ internal fun SimpleLightScreen<*>.CatalogueHomeResults(query: String, lane: Dp) 
         }
         Box(Modifier.weight(1f)) {
             when {
-                wanted.isEmpty() -> Unit
                 data == null -> CenteredNote("Loading…")
                 found.isEmpty() -> EmptyState("No results")
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(end = px(LIST_EDGE_PX))) {
