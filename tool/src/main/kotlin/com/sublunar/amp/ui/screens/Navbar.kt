@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.sublunar.amp.App
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.AppIcon
+import com.sublunar.amp.ui.components.CORNER_ICON_PX
+import com.sublunar.amp.ui.components.SETTINGS_GLYPH_PX
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.SelectionState
 import com.sublunar.amp.ui.components.appClickable
@@ -40,8 +42,10 @@ fun Navbar(
     onBrowse: () -> Unit,
     /** On the library's home page, where the library's slot stands empty. */
     onHome: Boolean = false,
+    /** Settings in that empty slot, where the home's corner is taken. */
+    onSettings: (() -> Unit)? = null,
 ) {
-    SimplifiedNavbar(onSearch, onNowPlaying, onBrowse, onHome)
+    SimplifiedNavbar(onSearch, onNowPlaying, onBrowse, onHome, onSettings)
 }
 
 @Composable
@@ -50,6 +54,7 @@ private fun SimplifiedNavbar(
     onNowPlaying: () -> Unit,
     onBrowse: () -> Unit,
     onHome: Boolean,
+    onSettings: (() -> Unit)?,
 ) {
     val white = LightThemeTokens.colors.content
     ActionBar(
@@ -58,6 +63,11 @@ private fun SimplifiedNavbar(
             if (!onHome) {
                 BarButton(onBrowse) {
                     AppIcon(AppIcons.Library, size = px(LIBRARY_GLYPH_PX), tint = white)
+                }
+            } else if (onSettings != null) {
+                BarButton(onSettings) {
+                    // As much smaller than the bar's glyphs as the header's gear is than its corner's.
+                    AppIcon(AppIcons.Settings, size = px(SETTINGS_GLYPH_PX * SDK_GLYPH_PX / CORNER_ICON_PX), tint = white)
                 }
             }
         },

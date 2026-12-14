@@ -106,6 +106,25 @@ class CatalogueLibrary(
 )
 
 /**
+ * What the library home's one list (the test layout) draws from: the library,
+ * the playlists, and what was bought. Times are the catalogue's, by each
+ * entry's [CatalogueHit.key].
+ */
+class CatalogueHome(
+    val library: CatalogueLibrary,
+    /** The account's playlists and those it follows ([Playlist.readOnly]), with when each was made or followed. */
+    val playlists: List<Playlist>,
+    val playlistAddedAt: Map<String, Long>,
+    val boughtReleases: List<Album>,
+    val boughtTracks: List<Track>,
+    /** The artists and labels of what was bought. */
+    val boughtArtists: List<CatalogueArtist>,
+    val boughtLabels: List<CatalogueLabel>,
+    /** When each thing was bought: an artist or label when the latest of theirs was. */
+    val boughtAt: Map<String, Long>,
+)
+
+/**
  * A server with a catalogue beyond the account's library: what search finds,
  * and the pages it leads to. The library stays the account's own favorites.
  */
@@ -145,6 +164,9 @@ interface CatalogueServer {
 
     /** What the account bought, releases and tracks together, newest first. */
     suspend fun cataloguePurchases(): List<CatalogueHit> = emptyList()
+
+    /** Everything the library home's one list draws from, or null where the catalogue has no such list. */
+    suspend fun catalogueHome(): CatalogueHome? = null
 
     /**
      * Up to [limit] songs to follow [seeds], the last few heard, as the

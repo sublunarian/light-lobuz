@@ -7,6 +7,8 @@ import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.CatalogueArtist
 import com.sublunar.amp.data.CatalogueFilter
 import com.sublunar.amp.data.CatalogueHit
+import com.sublunar.amp.data.CatalogueHome
+import com.sublunar.amp.data.CatalogueLabel
 import com.sublunar.amp.data.CatalogueLibrary
 import com.sublunar.amp.data.CataloguePage
 import com.sublunar.amp.data.CatalogueProfile
@@ -794,6 +796,60 @@ class QobuzClient(
                 .also { added[it.key] = playlist.subscribedAt ?: playlist.createdAt }
         }
         return (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
+    }
+
+    override suspend fun catalogueHome(): CatalogueHome {
+        val library = catalogueLibrary()
+        val lists = shownPlaylists()
+        val (albums, tracks) = shownPurchases()
+        val kept = QobuzLibraryStore.load(userId)
+        val photos = kept?.artistImages.orEmpty()
+        val pictures = kept?.labelImages.orEmpty()
+        val likedAlbums = library.releases.mapTo(HashSet()) { it.id }
+        val likedTracks = library.tracks.mapTo(HashSet()) { it.id }
+        val boughtAlbums = albums.filter { it.streamable }.sortedByDescending { it.purchasedAt ?: 0 }
+        val boughtTracks = tracks.filter { it.playable }.sortedByDescending { it.purchasedAt ?: 0 }
+        val boughtAt = HashMap<String, Long>()
+        fun stamp(key: String, at: Long) { if (at > (boughtAt[key] ?: -1L)) boughtAt[key] = at }
+        val artists = LinkedHashMap<String, CatalogueArtist>()
+        val labels = LinkedHashMap<String, CatalogueLabel>()
+        fun credit(artist: QobuzArtist?, at: Long) {
+            if (artist == null || artist.id == 0L || artist.name.isNullOrBlank()) return
+            val shown = artist.toCatalogueArtist().let { a -> if (a.imageId != null) a else a.copy(imageId = photos[a.id]?.takeIf { it.isNotEmpty() }) }
+            artists.getOrPut(shown.id) { shown }
+            stamp("ar-${shown.id}", at)
+        }
+        fun credit(label: QobuzLabel?, at: Long) {
+            if (label == null || label.id == 0L || label.name.isNullOrBlank()) return
+            val id = label.id.toString()
+            labels.getOrPut(id) { label.toCatalogueLabel().copy(imageId = pictures[id]?.takeIf { it.isNotEmpty() }) }
+            stamp("lb-$id", at)
+        }
+        boughtAlbums.forEach { album ->
+            val at = album.purchasedAt ?: 0
+            stamp("al-${album.id}", at)
+            credit(album.artist, at)
+            credit(album.label, at)
+        }
+        boughtTracks.forEach { track ->
+            val at = track.purchasedAt ?: 0
+            stamp("tr-${track.id}", at)
+            credit(track.performer, at)
+            credit(track.album?.artist, at)
+            credit(track.album?.label, at)
+        }
+        val shownAlbums = boughtAlbums.map { it.toAlbum(liked = it.id in likedAlbums) }
+        Catalogue.keep(shownAlbums)
+        return CatalogueHome(
+            library = library,
+            playlists = lists.map { it.toPlaylist(userId) },
+            playlistAddedAt = lists.associate { "pl-${it.id}" to (it.subscribedAt ?: it.createdAt) },
+            boughtReleases = shownAlbums,
+            boughtTracks = boughtTracks.map { it.toTrack(liked = it.id.toString() in likedTracks) },
+            boughtArtists = artists.values.toList(),
+            boughtLabels = labels.values.toList(),
+            boughtAt = boughtAt,
+        )
     }
 
     /** What the account bought, as Qobuz's Purchases lists it: releases and tracks together, newest first. */

@@ -99,6 +99,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
     // For the rows' marks, as the lists': what is liked comes with the results.
     val listState = rememberListAnchor("search")
     val catalogue = App.serverClient.collectAsState().value is CatalogueServer
+    // Lobuz: started from the one-list home's search row, the library's alone.
+    val homeSearch by CatalogueHomeState.searching.collectAsState()
     // Each new query's results from the top; the same query, come back to from a
     // page it opened, keeps its place.
     LaunchedEffect(live) {
@@ -147,7 +149,9 @@ internal fun SimpleLightScreen<*>.SearchView() {
             // While typing with nothing typed yet, nothing listed: results come
             // with the first keystroke. With the keyboard down it is the results
             // page, "No results" included. A source with a catalogue searches that.
-            if (catalogue) {
+            if (catalogue && homeSearch) {
+                CatalogueHomeResults(live, lane)
+            } else if (catalogue) {
                 if (live.isNotBlank()) CatalogueResultsView(live, typing, lane)
             } else if (live.isNotBlank() || !typing) {
                 // Artists, Albums and Songs, each a list under its heading.

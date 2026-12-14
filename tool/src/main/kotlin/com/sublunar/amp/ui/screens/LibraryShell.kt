@@ -107,6 +107,7 @@ fun SimpleLightScreen<*>.LibraryShell() {
     val libraryIndex by LibraryNav.libraryIndex.collectAsState()
     val indexPage by LibraryNav.indexPage.collectAsState()
     val searchActive by LibraryNav.searchActive.collectAsState()
+    val oneListHome = catalogueHomeShown()
     PlayerTheme(library = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -131,6 +132,8 @@ fun SimpleLightScreen<*>.LibraryShell() {
                     onBrowse = { LibraryNav.pressLibrary() },
                     // Only the home list itself: Favorites, Downloaded and Genres keep the way back to it.
                     onHome = libraryIndex && indexPage == IndexPage.HOME,
+                    // Lobuz: the one-list home's More is its sort, so Settings is here.
+                    onSettings = if (oneListHome) ({ go { SettingsScreen(it) } }) else null,
                 )
             }
         }
@@ -592,6 +595,14 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
 @Composable
 private fun SimpleLightScreen<*>.LibraryIndex() {
     val page by LibraryNav.indexPage.collectAsState()
+    // Lobuz: the home as one list, while its test is on.
+    if (page.parent == null && catalogueHomeShown()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            IndexHeader(page, corner = catalogueHomeCorner())
+            CatalogueHomeList()
+        }
+        return
+    }
 
     // A Column of its own: the shell hands each page a Box.
     Column(modifier = Modifier.fillMaxSize()) {
@@ -662,7 +673,7 @@ private class IndexEntry(
  * The pages under it are named, with the way back.
  */
 @Composable
-private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage) {
+private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage, corner: HeaderAction? = null) {
     val source by App.source.collectAsState()
     val sources by App.settings.sources.state.collectAsState()
     val parent = page.parent
@@ -671,7 +682,7 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage) {
             title = "Library".takeUnless { hasChoice(sources) },
             fitTitle = true,
             titleContent = if (hasChoice(sources)) ({ SourceTitle(source.name) { go { SourcesScreen(it) } } }) else null,
-            rightAction = settingsAction(),
+            rightAction = corner ?: settingsAction(),
         )
         return
     }
