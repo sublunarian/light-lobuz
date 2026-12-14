@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -97,12 +98,14 @@ internal fun BioLine(paragraphs: List<String>, onOpen: () -> Unit) {
     val style = appTextStyle(pxSp(LightType.DETAIL_PX), pxSp(LightType.DETAIL_LINE_PX), TextRole.Detail)
     val measurer = rememberTextMeasurer()
     val dim = LightThemeTokens.colors.contentSecondary
+    // Centred on the screen, as the name above is: the list's lane is on the right.
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .padding(end = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX))
             .appClickable(onClick = onOpen)
+            .padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX))
             .padding(vertical = px(BIO_LINE_PAD_PX)),
+        contentAlignment = Alignment.Center,
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
         val line = remember(plain, widthPx, style) {
