@@ -24,6 +24,7 @@ Qobuz is a trademark of its owner.
 - Your favorites, playlists, purchases and followed artists and labels.
 - Like, follow and edit playlists. Changes sync with Qobuz.
 - Song radio, and Autoplay when the queue ends.
+- Offline downloads.
 - Cast to AirPlay and DLNA speakers.
 - Synced lyrics from lrclib.net.
 - Lossless playback in CD quality.
