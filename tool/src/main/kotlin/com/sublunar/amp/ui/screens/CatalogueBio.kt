@@ -87,7 +87,7 @@ private fun linkBareAddresses(html: String): String {
  * their whole bio. Null where there is none, and the name is just a name.
  */
 @Composable
-// Parked 2026-12-14: no page opens a bio, nor shows a release's description, until the user asks for them back.
+// Parked 2026-12-14: no page opens a bio or a release's info, until the user asks for them back.
 internal fun SimpleLightScreen<*>.rememberBioOpener(html: String?, name: String, kind: String): (() -> Unit)? {
     val bio = remember(html) { bioParagraphs(html) }
     if (bio.isEmpty()) return null

@@ -325,7 +325,6 @@ class AlbumDetailScreen(
         large: Boolean = false,
         onLines: (Int) -> Unit = {},
     ) {
-        val catalogue = App.source.collectAsState().value.supportsCatalogue
         AppText(
             title,
             pxSp(if (large) LightType.COPY_PX else ROW_TITLE_PX),
@@ -336,8 +335,6 @@ class AlbumDetailScreen(
             exact = true,
             modifier = Modifier
                 .fillMaxWidth()
-                // Lobuz: a catalogue's release, its name tapped, opens its info (unmarked, as a bio).
-                .then(if (catalogue) Modifier.appClickable { go { ReleaseInfoScreen(it, albumId, title) } } else Modifier)
                 .onGloballyPositioned { onTitleBottom(it.boundsInParent().bottom.toInt()) },
             onTextLayout = { onLines(it.lineCount) },
         )
