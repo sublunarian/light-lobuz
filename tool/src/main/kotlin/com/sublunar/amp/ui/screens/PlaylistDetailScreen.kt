@@ -291,10 +291,16 @@ class PlaylistDetailScreen(
             ScrollableList(state = listState) {
                 if (!editing) {
                     item {
-                        ShuffleRow {
+                        val play = { tracks: List<Track> ->
                             notePlaylistPlayed(playlistId)
-                            App.playback.playQueue(shuffled(list.map { it.track }), 0, fromDownloads = fromDownloads)
+                            App.playback.playQueue(tracks, 0, fromDownloads = fromDownloads)
                             go { NowPlayingScreen(it) }
+                        }
+                        // A catalogue's: +, Play and Shuffle, as its records have.
+                        if (App.source.collectAsState().value.supportsCatalogue) {
+                            CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play)
+                        } else {
+                            ShuffleRow { play(shuffled(list.map { it.track })) }
                         }
                     }
                 }

@@ -247,6 +247,8 @@ fun SimpleLightScreen<Unit>.replaceWithPlayer() {
  * once a name was given; backing out makes nothing.
  */
 fun SimpleLightScreen<*>.newPlaylist(trackIds: List<String> = emptyList(), onCreated: () -> Unit = {}) {
+    // A catalogue's playlist has a mode and a description too: a page of its own.
+    if (App.source.value.supportsCatalogue) return go { CataloguePlaylistNewScreen(it, trackIds, onCreated) }
     enterText("New Playlist", "", TextKind.NAME) { name ->
         if (name.isBlank()) return@enterText
         // The songs are part of the create, not a second pass: Plex makes

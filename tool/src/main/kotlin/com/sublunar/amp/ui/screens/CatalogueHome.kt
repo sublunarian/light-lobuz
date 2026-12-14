@@ -425,7 +425,7 @@ private fun ChipRow(
 }
 
 @Composable
-private fun Chip(text: String, picked: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun Chip(text: String, picked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = LightThemeTokens.colors
     val shape = RoundedCornerShape(px(CHIP_H_PX) / 2)
     val edge = if (enabled) colors.content else colors.contentSecondary
@@ -606,10 +606,10 @@ class HomeFiltersScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     }
 }
 
-private const val CHIP_H_PX = 96
+internal const val CHIP_H_PX = 96
 private const val CHIP_PAD_PX = 36
-private const val CHIP_GAP_PX = 20
-private const val CHIP_EDGE_PX = 3
+internal const val CHIP_GAP_PX = 20
+internal const val CHIP_EDGE_PX = 3
 private const val CHIP_ROW_TOP_PX = 8
 private const val CHIP_ROW_BOTTOM_PX = 24
 private const val SEARCH_GLYPH_PX = 58

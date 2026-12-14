@@ -1,5 +1,7 @@
 package com.sublunar.amp.source.qobuz
 
+import com.sublunar.amp.data.PlaylistMode
+import com.sublunar.amp.data.PlaylistDrafts
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonElement
@@ -184,10 +186,18 @@ class QobuzClient(
 
     /** Private, as a new playlist in Qobuz's own apps starts; [songIds] added once it is made. */
     override suspend fun createPlaylist(name: String, songIds: List<String>): String? {
+        // Private, with nothing said of it, unless the new playlist screen said otherwise.
+        val draft = PlaylistDrafts.take(name)
+        val mode = draft?.mode ?: PlaylistMode.PRIVATE
         val made = serverJson.decodeFromString<QobuzPlaylist>(
             api.postForm(
                 "playlist/create",
-                form = listOf("name" to name.trim(), "description" to "", "is_public" to "false", "is_collaborative" to "false"),
+                form = listOf(
+                    "name" to name.trim(),
+                    "description" to draft?.description.orEmpty(),
+                    "is_public" to "${mode != PlaylistMode.PRIVATE}",
+                    "is_collaborative" to "${mode == PlaylistMode.COLLABORATIVE}",
+                ),
             ),
         )
         val id = made.id.takeIf { it != 0L }?.toString()
@@ -211,6 +221,10 @@ class QobuzClient(
                 "is_collaborative" to "${now.isCollaborative}",
             ),
         )
+    }
+
+    override suspend fun followPlaylist(id: String, follow: Boolean) {
+        api.postForm(if (follow) "playlist/subscribe" else "playlist/unsubscribe", form = listOf("playlist_id" to id))
     }
 
     /** The account's own is deleted; another listener's, followed, is unfollowed: Qobuz deletes only its owner's. */

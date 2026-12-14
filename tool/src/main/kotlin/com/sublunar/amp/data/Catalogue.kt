@@ -155,6 +155,9 @@ interface CatalogueServer {
     /** Follow a label, or stop following it. */
     suspend fun followLabel(id: String, follow: Boolean) {}
 
+    /** Follow another listener's playlist, or stop following it. */
+    suspend fun followPlaylist(id: String, follow: Boolean) {}
+
     /** The catalogue's id for an artist a song or album names; null when it has none by that name. */
     suspend fun catalogueArtistId(name: String): String?
 
@@ -280,4 +283,25 @@ private data class KeptTrack(
         composer = composer,
         codec = codec,
     )
+}
+
+/** Who can see a new playlist, and who can add to it. */
+enum class PlaylistMode(val label: String) { PRIVATE("Private"), PUBLIC("Public"), COLLABORATIVE("Collaborative") }
+
+/** What a playlist about to be made says of itself, past its name. */
+data class PlaylistDraft(val description: String, val mode: PlaylistMode)
+
+/**
+ * A new playlist's description and mode, by its name, from the screen that
+ * asks for them to the catalogue that makes it: the library's own create
+ * carries a name and songs only.
+ */
+object PlaylistDrafts {
+    private val drafts = java.util.concurrent.ConcurrentHashMap<String, PlaylistDraft>()
+
+    fun put(name: String, draft: PlaylistDraft) {
+        drafts[name.trim()] = draft
+    }
+
+    fun take(name: String): PlaylistDraft? = drafts.remove(name.trim())
 }
