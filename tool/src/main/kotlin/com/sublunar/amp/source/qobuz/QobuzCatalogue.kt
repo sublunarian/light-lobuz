@@ -98,7 +98,37 @@ internal data class QobuzLabelPage(
     // Read apart, leniently: a shape not foreseen costs the section, not the page.
     val playlists: kotlinx.serialization.json.JsonElement? = null,
     @SerialName("top_artists") val topArtists: kotlinx.serialization.json.JsonElement? = null,
+    // About's facts, read leniently as the sections are.
+    @SerialName("foundation_year") val foundationYear: kotlinx.serialization.json.JsonElement? = null,
+    @SerialName("geographic_origin") val geographicOrigin: kotlinx.serialization.json.JsonElement? = null,
+    val founders: kotlinx.serialization.json.JsonElement? = null,
+    val styles: kotlinx.serialization.json.JsonElement? = null,
 )
+
+/** A label's facts, those it has: its year, where it is from, who founded it, its genres. */
+private fun QobuzLabelPage.facts(): List<Pair<String, String>> {
+    fun text(element: kotlinx.serialization.json.JsonElement?): String? =
+        (element as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }
+            ?.content?.trim()?.takeIf { it.isNotEmpty() && it != "0" }
+    fun names(element: kotlinx.serialization.json.JsonElement?): String? =
+        (element as? kotlinx.serialization.json.JsonArray)?.mapNotNull { entry ->
+            text((entry as? kotlinx.serialization.json.JsonObject)?.get("name")) ?: text(entry)
+        }?.distinct()?.joinToString(", ")?.takeIf { it.isNotEmpty() }
+    // A country's code, where that is what comes, by its name.
+    val origin = text(geographicOrigin)?.let { said ->
+        if (said.length == 2 && said.all { it.isLetter() }) {
+            java.util.Locale("", said.uppercase()).getDisplayCountry(java.util.Locale.ENGLISH).takeIf { it.isNotBlank() } ?: said
+        } else {
+            said
+        }
+    }
+    return listOfNotNull(
+        text(foundationYear)?.let { "Creation" to it },
+        origin?.let { "Origin" to it },
+        names(founders)?.let { "Founders" to it },
+        names(styles)?.let { "Genres" to it },
+    )
+}
 
 /** label/getPlaylists' answer, and a label page's playlists. */
 @Serializable
@@ -342,6 +372,7 @@ internal fun QobuzLabelPage.toPage(): CatalogueProfile {
         awarded = awarded.takeIf { it.isNotEmpty() }?.let { CatalogueSection("Critics' Picks", it, key = LABEL_AWARDED) },
         playlists = lists,
         bio = description?.takeIf { it.isNotBlank() },
+        facts = facts(),
     )
 }
 

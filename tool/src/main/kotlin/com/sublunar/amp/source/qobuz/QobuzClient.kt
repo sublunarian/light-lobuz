@@ -2,9 +2,6 @@ package com.sublunar.amp.source.qobuz
 
 import com.sublunar.amp.data.PlaylistMode
 import com.sublunar.amp.data.PlaylistDrafts
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonElement
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
@@ -684,27 +681,9 @@ class QobuzClient(
 
     override suspend fun catalogueLabel(id: String): CatalogueProfile {
         val raw = api.get("label/page", listOf("label_id" to id))
-        probeLabelPage(raw)
         val page = serverJson.decodeFromString<QobuzLabelPage>(raw)
         return page.toPage().also { profile ->
             Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty())
-        }
-    }
-
-    /**
-     * TEMPORARY: the label page's field names, no values, with those of its
-     * objects and of its lists' first entries: where Qobuz's app finds a
-     * label's creation, origin, founders and genres.
-     */
-    private fun probeLabelPage(raw: String) {
-        runCatching {
-            fun shape(element: JsonElement, depth: Int): String = when {
-                depth > 2 -> "…"
-                element is JsonObject -> element.entries.joinToString(", ", "{", "}") { (k, v) -> "$k${if (v is JsonObject || v is JsonArray) ":" + shape(v, depth + 1) else ""}" }
-                element is JsonArray -> element.firstOrNull()?.let { "[" + shape(it, depth + 1) + "]" } ?: "[]"
-                else -> ""
-            }
-            Log.i("LobuzProbe", "label/page: ${shape(serverJson.parseToJsonElement(raw), 0)}")
         }
     }
 

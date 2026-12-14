@@ -75,6 +75,8 @@ class CatalogueProfile(
     val playlists: List<Playlist> = emptyList(),
     /** An artist's biography, or a label's description: HTML of a few tags. */
     val bio: String? = null,
+    /** A label's facts, as the catalogue's app shows them under About: Creation, Origin, Founders, Genres. */
+    val facts: List<Pair<String, String>> = emptyList(),
 )
 
 /** [key] names the section to the catalogue, to read it whole: see [CatalogueServer.catalogueReleases]. */

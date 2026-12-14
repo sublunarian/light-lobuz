@@ -1,5 +1,9 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
+import com.sublunar.amp.ui.components.ROW_TITLE_PX
+import com.sublunar.amp.ui.components.ROW_SUB_LINE_PX
+import com.sublunar.amp.ui.components.ROW_SUB_PX
 import com.sublunar.amp.ui.components.BLEED_SPARE_PX
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
 import com.sublunar.amp.ui.components.HeaderOverPage
@@ -301,6 +305,14 @@ class CatalogueLabelScreen(
                                 }
                             }
                         }
+                        if (shown.facts.isNotEmpty()) {
+                            item(key = "about") {
+                                Column {
+                                    ShelfHeading("About", onSeeAll = null)
+                                    LabelFacts(shown.facts)
+                                }
+                            }
+                        }
                         if (shown.similar.isNotEmpty()) {
                             item(key = "artists") {
                                 Column {
@@ -395,3 +407,18 @@ private const val LABEL_GLYPH_COLUMN_PX = 200
 
 /** Popular Tracks shows this many; See All has them all. */
 private const val TOP_SHOWN = 5
+
+/** A label's facts under About: each one's name, dim, over what it is. */
+@Composable
+private fun LabelFacts(facts: List<Pair<String, String>>) {
+    Column {
+        facts.forEachIndexed { at, (name, value) ->
+            if (at > 0) Spacer(Modifier.height(px(FACT_GAP_PX)))
+            AppText(name, pxSp(ROW_SUB_PX), lineHeight = pxSp(ROW_SUB_LINE_PX), role = TextRole.Detail, dim = true, maxLines = 1)
+            AppText(value, pxSp(ROW_TITLE_PX), lineHeight = pxSp(ROW_TITLE_LINE_PX), role = TextRole.Fine)
+        }
+    }
+}
+
+/** Between one fact and the next. */
+private const val FACT_GAP_PX = 24
