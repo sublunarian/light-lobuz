@@ -133,7 +133,7 @@ interface CatalogueServer {
     suspend fun catalogueLabel(id: String): CatalogueProfile
 
     /** All of a label's releases in one of its page's sections, by the section's key. */
-    suspend fun catalogueLabelReleases(labelId: String, key: String, byPopularity: Boolean = false): List<Album> = emptyList()
+    suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> = emptyList()
 
     /** All of the catalogue's playlists of a label. */
     suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> = emptyList()
