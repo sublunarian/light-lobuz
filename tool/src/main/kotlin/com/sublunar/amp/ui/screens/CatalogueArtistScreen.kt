@@ -160,7 +160,14 @@ class CatalogueArtistScreen(
                     // Most Popular, the latest release and each row a list under its own heading.
                     else -> CompositionLocalProvider(LocalHeadedLists provides true) {
                       ScrollableList(state = listState, fadingBar = true, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
-                        item(key = "name") { ArtistNameCard(title, photo, inList = true) { nameBottomPx = it } }
+                        item(key = "name") {
+                            Column {
+                                ArtistNameCard(title, photo, inList = true) { nameBottomPx = it }
+                                CenteredLine("Artist", dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
+                                val bio = remember(shown.bio) { bioParagraphs(shown.bio) }
+                                BioLine(bio) { go { ArtistBioScreen(it, title, bio) } }
+                            }
+                        }
                         item(key = "play") {
                             Column {
                                 GlyphPlayRow(

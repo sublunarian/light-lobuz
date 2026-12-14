@@ -73,6 +73,8 @@ class CatalogueProfile(
     val awarded: CatalogueSection? = null,
     /** The catalogue's own playlists of an artist. */
     val playlists: List<Playlist> = emptyList(),
+    /** An artist's biography, or a label's description: HTML of a few tags. */
+    val bio: String? = null,
 )
 
 /** [key] names the section to the catalogue, to read it whole: see [CatalogueServer.catalogueReleases]. */
