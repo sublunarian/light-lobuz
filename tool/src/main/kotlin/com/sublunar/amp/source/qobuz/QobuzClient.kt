@@ -578,10 +578,10 @@ class QobuzClient(
         }
     }
 
-    override suspend fun catalogueReleases(artistId: String, key: String): List<Album> {
+    override suspend fun catalogueReleases(artistId: String, key: String, byPopularity: Boolean): List<Album> {
         val all = ArrayList<QobuzPageAlbum>()
         do {
-            val page = releaseList(artistId, key, offset = all.size, limit = RELEASES_PAGE)
+            val page = releaseList(artistId, key, offset = all.size, limit = RELEASES_PAGE, byPopularity = byPopularity)
             all += page.items
         } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
         return QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
@@ -590,8 +590,8 @@ class QobuzClient(
     override suspend fun catalogueSimilarArtists(artistId: String): List<CatalogueArtist> =
         similarArtists(artistId, SIMILAR_ARTISTS_ALL)
 
-    /** One page of an artist's releases of one type, newest first. */
-    private suspend fun releaseList(artistId: String, type: String, offset: Int, limit: Int): QobuzReleaseList =
+    /** One page of an artist's releases of one type, newest first, or most played first as the web player's Popularity asks. */
+    private suspend fun releaseList(artistId: String, type: String, offset: Int, limit: Int, byPopularity: Boolean = false): QobuzReleaseList =
         serverJson.decodeFromString<QobuzReleaseList>(
             api.get(
                 "artist/getReleasesList",
@@ -600,7 +600,7 @@ class QobuzClient(
                     "release_type" to type,
                     "offset" to "$offset",
                     "limit" to "$limit",
-                    "sort" to "release_date",
+                    "sort" to if (byPopularity) "relevant" else "release_date",
                     "order" to "desc",
                 ),
             ),

@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import com.sublunar.amp.ui.components.ArtworkTile
 import com.sublunar.amp.ui.components.BLEED_SPARE_PX
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.EmptyState
+import com.sublunar.amp.ui.components.HeaderAction
 import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
 import com.sublunar.amp.ui.components.GlyphPlayRow
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
@@ -269,7 +271,7 @@ private fun SimpleLightScreen<*>.rememberCataloguePhoto(name: String, imageId: S
  * whole line opens it.
  */
 @Composable
-private fun ShelfHeading(text: String, first: Boolean = false, onSeeAll: (() -> Unit)?) {
+internal fun ShelfHeading(text: String, first: Boolean = false, onSeeAll: (() -> Unit)?) {
     Column {
         if (!first) Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX)))
         Row(
@@ -306,7 +308,7 @@ private fun ShelfHeading(text: String, first: Boolean = false, onSeeAll: (() -> 
  * is set off by hairlines either side, with no covers to do it.
  */
 @Composable
-private fun <T> Shelf(
+internal fun <T> Shelf(
     items: List<T>,
     key: (T) -> Any,
     across: Float = SHELF_ACROSS,
@@ -343,10 +345,10 @@ private fun <T> Shelf(
 }
 
 /** A cell's width where [across] of them, and the [gap]s between them, fill [width]. */
-private fun shelfCell(width: Dp, across: Float, gap: Dp): Dp = (width - gap * (ceil(across) - 1)) / across
+internal fun shelfCell(width: Dp, across: Float, gap: Dp): Dp = (width - gap * (ceil(across) - 1)) / across
 
 /** As wide as the list and the scroll bar's [lane] beside it: what the overlay bar is drawn over while it shows. */
-private fun Modifier.underScrollLane(lane: Dp) = layout { measurable, constraints ->
+internal fun Modifier.underScrollLane(lane: Dp) = layout { measurable, constraints ->
     val wide = constraints.maxWidth + lane.roundToPx()
     val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
     layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
@@ -358,7 +360,7 @@ private fun Modifier.underScrollLane(lane: Dp) = layout { measurable, constraint
  * ([artless]), the two lines in the cover's place instead, the name wrapping.
  */
 @Composable
-private fun ShelfTile(
+internal fun ShelfTile(
     coverArtId: String?,
     title: String,
     subtitle: String,
@@ -400,7 +402,7 @@ private fun ShelfTile(
  * with a hyphen, and as many lines as the box holds.
  */
 @Composable
-private fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
+internal fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
     val titleStyle = appTextStyle(pxSp(ROW_TITLE_PX), pxSp(ROW_TITLE_LINE_PX), TextRole.Fine)
     val subStyle = appTextStyle(pxSp(ROW_SUB_PX), pxSp(ROW_SUB_LINE_PX), TextRole.Detail)
     val density = LocalDensity.current
@@ -441,7 +443,7 @@ private fun ArtlessCover(title: String, subtitle: String, cell: Dp) {
  * each break, so it wraps there rather than at whatever letter the line ends on.
  */
 @Composable
-private fun rememberHyphenated(text: String, style: TextStyle, widthPx: Int): String {
+internal fun rememberHyphenated(text: String, style: TextStyle, widthPx: Int): String {
     val measurer = rememberTextMeasurer()
     return remember(text, style, widthPx) {
         fun fits(part: String) = measurer.measure(part, style, softWrap = false, maxLines = 1).size.width <= widthPx
@@ -463,7 +465,7 @@ private fun rememberHyphenated(text: String, style: TextStyle, widthPx: Int): St
 }
 
 @Composable
-private fun Cover(coverArtId: String?, size: Dp, round: Boolean = false) {
+internal fun Cover(coverArtId: String?, size: Dp, round: Boolean = false) {
     val image = rememberArtwork(coverArtId, with(LocalDensity.current) { size.roundToPx() })
     ArtworkTile(
         image,
@@ -591,15 +593,83 @@ internal class RadioStarter {
     }
 }
 
-/** All of an artist's releases of one kind, newest first: a row's See All. */
+/**
+ * All of an artist's releases of one kind: a row's See All. Newest first, or
+ * most played first, either way round, as More chooses; a list, or covers two
+ * across. The view is every release page's, the order each kind's own.
+ */
 class CatalogueReleasesScreen(
     sealed: SealedLightActivity,
     private val artistId: String,
     private val title: String,
     private val key: String,
-) : CatalogueListScreen(sealed, "releases:$artistId:$key", title, emptyNote = "No releases", load = {
-    catalogueReleases(artistId, key).map { CatalogueHit.OfRelease(it) }
-})
+) : AmpScreen<Unit>(sealed) {
+
+    // By order asked of Qobuz: popularity or not. Each read once, when first wanted.
+    private val lists = mutableStateMapOf<Boolean, List<Album>>()
+    private val failed = mutableStateOf(false)
+
+    @Composable
+    override fun Content() {
+        val sortKey = "releases.sort.$key"
+        val sort = rememberCatalogueSort(sortKey, RELEASE_SORTS.first())
+        val view = rememberCatalogueView(RELEASES_VIEW)
+        val byPopularity = sort.id == POPULARITY
+        LaunchedEffect(byPopularity) {
+            if (lists[byPopularity] != null) return@LaunchedEffect
+            val catalogue = App.serverClient.value as? CatalogueServer
+            try {
+                lists[byPopularity] = catalogue?.catalogueReleases(artistId, key, byPopularity) ?: return@LaunchedEffect run { failed.value = true }
+                failed.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "catalogue releases failed: ${e.logName()}")
+                failed.value = true
+            }
+        }
+        val anchor = "catalogue-list:releases:$artistId:$key"
+        val listState = rememberListAnchor(anchor)
+        val coversHidden by App.hideListArtwork.collectAsState()
+        val shown = lists[byPopularity]?.let { if (sort.reversed) it.asReversed() else it }
+        LibrarySubPage {
+            AppHeader(
+                onBack = { goBack() },
+                title = title,
+                rightAction = HeaderAction(AppIcons.More) {
+                    go { CatalogueMoreScreen(it, title, sortKey, RELEASE_SORTS, viewKey = RELEASES_VIEW, anchor = anchor) }
+                },
+            )
+            when {
+                shown == null && failed.value -> EmptyState("Qobuz didn't answer")
+                shown == null -> CenteredNote("Loading…")
+                shown.isEmpty() -> EmptyState("No releases")
+                view == CatalogueView.GRID -> ScrollableList(state = listState) {
+                    catalogueGrid(shown, key = { it.id }) { album, cell ->
+                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
+                            openAlbum(album.id, Parent.Here)
+                        }
+                    }
+                }
+                else -> ScrollableList(state = listState) {
+                    items(shown, key = { it.id }) { album ->
+                        CatalogueHitRow(CatalogueHit.OfRelease(album), kind = false) {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Release Date, newest first, then Popularity, most played first: the web player's two. */
+private val RELEASE_SORTS = listOf(
+    CatalogueSortOption("date", "Release Date", descendingByNature = true),
+    CatalogueSortOption(POPULARITY, "Popularity", descendingByNature = true),
+)
+private const val POPULARITY = "popular"
+
+/** List or grid: one answer for every release page. */
+private const val RELEASES_VIEW = "releases.view"
 
 /** All of an artist's top tracks, to play from. */
 class CatalogueTracksScreen(
@@ -685,17 +755,17 @@ open class CatalogueListScreen(
 private const val TOP_SHOWN = 5
 
 /** Between one section and the next heading. */
-private const val SHELF_GAP_ABOVE_PX = 72
+internal const val SHELF_GAP_ABOVE_PX = 72
 
 /** Between a heading and the row or list under it. */
-private const val SHELF_HEADING_GAP_PX = 30
+internal const val SHELF_HEADING_GAP_PX = 30
 
 /** Two and a half covers across, so the row says it slides. */
-private const val SHELF_ACROSS = 2.5f
+internal const val SHELF_ACROSS = 2.5f
 
 /** Critics' picks: one and a half across, the covers larger. */
-private const val AWARDED_ACROSS = 1.5f
-private const val SHELF_GAP_PX = 30
-private const val SHELF_CORNER_PX = 6
-private const val SHELF_TEXT_GAP_PX = 14
+internal const val AWARDED_ACROSS = 1.5f
+internal const val SHELF_GAP_PX = 30
+internal const val SHELF_CORNER_PX = 6
+internal const val SHELF_TEXT_GAP_PX = 14
 private const val LATEST_TEXT_GAP_PX = 36

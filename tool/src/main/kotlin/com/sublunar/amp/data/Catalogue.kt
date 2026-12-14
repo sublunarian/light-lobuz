@@ -115,8 +115,8 @@ interface CatalogueServer {
 
     suspend fun catalogueArtist(id: String): CatalogueProfile
 
-    /** All of an artist's releases in one of their page's sections, by its key, newest first. */
-    suspend fun catalogueReleases(artistId: String, key: String): List<Album> = emptyList()
+    /** All of an artist's releases in one of their page's sections, by its key: newest first, or [byPopularity] most played first. */
+    suspend fun catalogueReleases(artistId: String, key: String, byPopularity: Boolean = false): List<Album> = emptyList()
 
     /** As many of the artists paired with [artistId]'s as the catalogue lists. */
     suspend fun catalogueSimilarArtists(artistId: String): List<CatalogueArtist> = emptyList()
@@ -174,6 +174,7 @@ object Catalogue {
 
     fun attach(filesDir: File) {
         file = File(filesDir, "catalogue-queue.json")
+        CataloguePrefs.attach(filesDir)
     }
 
     /** The queue's songs as last kept — read once, off the main thread. */
