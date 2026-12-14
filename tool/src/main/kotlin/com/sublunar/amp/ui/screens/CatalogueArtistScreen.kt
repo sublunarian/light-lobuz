@@ -621,6 +621,9 @@ class CatalogueReleasesScreen(
     private val lists = mutableStateMapOf<Boolean, List<Album>>()
     private val failed = mutableStateOf(false)
 
+    // A label's, narrowed to one genre from More, as Qobuz's app narrows them; all again on a new visit.
+    private val genre = mutableStateOf<String?>(null)
+
     @Composable
     override fun Content() {
         val sortKey = "releases.sort.$key"
@@ -651,19 +654,29 @@ class CatalogueReleasesScreen(
         val anchor = "catalogue-list:releases:${labelId ?: artistId}:$key"
         val listState = rememberListAnchor(anchor)
         val coversHidden by App.hideListArtwork.collectAsState()
-        val shown = lists[byPopularity]?.let { if (sort.reversed) it.asReversed() else it }
+        val read = lists[byPopularity]
+        val genres = remember(read) {
+            if (labelId == null) emptyList() else read.orEmpty().map { it.genre }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
+        }
+        val picked = genre.value?.takeIf { it in genres }
+        val shown = read?.filter { picked == null || it.genre == picked }?.let { if (sort.reversed) it.asReversed() else it }
         LibrarySubPage {
             AppHeader(
                 onBack = { goBack() },
                 title = title,
                 rightAction = HeaderAction(AppIcons.Sort) {
-                    go { CatalogueMoreScreen(it, title, sortKey, sorts, viewKey = RELEASES_VIEW, anchor = anchor) }
+                    go {
+                        CatalogueMoreScreen(
+                            it, title, sortKey, sorts, viewKey = RELEASES_VIEW, anchor = anchor,
+                            genres = genres, genre = picked, onGenre = { chosen -> genre.value = chosen },
+                        )
+                    }
                 },
             )
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
-                shown.isEmpty() -> EmptyState("No releases")
+                shown.isEmpty() -> EmptyState(if (picked != null) "No $picked releases" else "No releases")
                 view == CatalogueView.GRID -> ScrollableList(state = listState) {
                     catalogueGrid(shown, key = { it.id }) { album, cell ->
                         ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden, onLongClick = { holdRelease(album) }) {

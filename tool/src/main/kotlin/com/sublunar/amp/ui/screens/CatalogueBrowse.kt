@@ -64,6 +64,10 @@ class CatalogueMoreScreen(
     private val anchor: String? = null,
     /** The order in effect until one is chosen, where it isn't the first. */
     private val default: CatalogueSortOption? = null,
+    /** Genres to narrow the list to, where it offers them (a label's releases): [genre] the one chosen, null all. */
+    private val genres: List<String> = emptyList(),
+    private val genre: String? = null,
+    private val onGenre: (String?) -> Unit = {},
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -92,6 +96,13 @@ class CatalogueMoreScreen(
                         }
                     }
                 }
+                if (genres.size >= 2) {
+                    item(key = "genre") {
+                        TextRow(title = "Genre", value = genre ?: "All") {
+                            change { CatalogueGenreScreen(it, title, genres, genre, anchor, onGenre) }
+                        }
+                    }
+                }
             }
         }
     }
@@ -99,6 +110,33 @@ class CatalogueMoreScreen(
     /** A picker, left with once it has been used — see MoreScreen.change. */
     private fun change(factory: (SealedLightActivity) -> SimpleLightScreen<Unit>) {
         navigateTo(factory, resultCallback = { goBack() })
+    }
+}
+
+/** A list's genre, picked: All, or one, applies and closes, back through its More, the list from the top. */
+class CatalogueGenreScreen(
+    sealed: SealedLightActivity,
+    private val pageTitle: String,
+    private val genres: List<String>,
+    private val current: String?,
+    private val anchor: String?,
+    private val onPick: (String?) -> Unit,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        ListScreen(onBack = { goBack() }, title = "Genre", subtitle = pageTitle, headingRows = true) {
+            ScrollableList {
+                item(key = "all") { TextRow(title = "All", checked = current == null) { choose(null) } }
+                items(genres, key = { it }) { genre -> TextRow(title = genre, checked = genre == current) { choose(genre) } }
+            }
+        }
+    }
+
+    private fun choose(genre: String?) {
+        anchor?.let { ScrollAnchors.clear(it) }
+        onPick(genre)
+        goBack(Unit)
     }
 }
 
