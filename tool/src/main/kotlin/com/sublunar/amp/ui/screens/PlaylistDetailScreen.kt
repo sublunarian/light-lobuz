@@ -111,7 +111,10 @@ class PlaylistDetailScreen(
      * it or as the phone keeps it while edits wait to be sent (a partial list can't be
      * addressed by position). Offline, an edit is kept and sent later.
      */
-    private fun canEdit(): Boolean = wholeList.value
+    private fun canEdit(): Boolean = wholeList.value && !readOnly()
+
+    /** Another listener's playlist, followed, or a smart one: nothing on it to edit. */
+    private fun readOnly(): Boolean = App.playlists.allPlaylists.value.firstOrNull { it.id == playlistId }?.readOnly == true
 
     // This playlist's own sort — see AppSettings.playlistSorts.
     private val sortKey = playlistSortKey(playlistId)
@@ -199,7 +202,7 @@ class PlaylistDetailScreen(
                                         liveName,
                                         playlistSortKey = sortKey,
                                         playlistId = playlistId,
-                                        onEdit = { startEditing(selection) },
+                                        onEdit = if (readOnly()) null else ({ startEditing(selection) }),
                                         // The page goes with the playlist it was showing.
                                         onDeleted = { goBack() },
                                     )

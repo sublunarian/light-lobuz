@@ -195,8 +195,11 @@ class QobuzClient(
         )
     }
 
+    /** The account's own is deleted; another listener's, followed, is unfollowed: Qobuz deletes only its owner's. */
     override suspend fun deletePlaylist(id: String) {
-        api.postForm("playlist/delete", form = listOf("playlist_id" to id))
+        val owner = serverJson.decodeFromString<QobuzPlaylist>(api.get("playlist/get", listOf("playlist_id" to id))).owner
+        val path = if (owner != null && owner.id.toString() != userId) "playlist/unsubscribe" else "playlist/delete"
+        api.postForm(path, form = listOf("playlist_id" to id))
     }
 
     /** A song already in the playlist is added again, as on every other server. */

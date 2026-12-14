@@ -35,7 +35,11 @@ class PlaylistActionsScreen(
         val playlist = App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }
         // Its name now: it can be renamed from here.
         val name = playlist?.name ?: playlistName
-        val kind = if (playlist?.readOnly == true) "Smart playlist" else "Playlist"
+        val kind = when {
+            playlist?.readOnly != true -> "Playlist"
+            source.supportsCatalogue -> "Followed Playlist"
+            else -> "Smart playlist"
+        }
 
         ListScreen(
             onBack = { goBack() },
@@ -55,10 +59,12 @@ class PlaylistActionsScreen(
                 PlayRows(list, onPlay = { notePlaylistPlayed(playlistId) }, fromDownloads = downloaded)
                 QueueRows(list)
                 DownloadRows(source, list, "Download Playlist")
-                // Its page, already editing, in this menu's place.
-                TextRow(title = "Edit") {
-                    goBack()
-                    go { PlaylistDetailScreen(it, playlistId, name, startInEdit = true, fromDownloads = downloaded) }
+                // Its page, already editing, in this menu's place. Not for one that can't be edited.
+                if (playlist?.readOnly != true) {
+                    TextRow(title = "Edit") {
+                        goBack()
+                        go { PlaylistDetailScreen(it, playlistId, name, startInEdit = true, fromDownloads = downloaded) }
+                    }
                 }
                 RenameAndDeleteRows(playlistId, name, onDeleted = { goBack() })
             }

@@ -172,7 +172,18 @@ fun SimpleLightScreen<*>.RenameAndDeleteRows(
     onRenamed: () -> Unit = {},
     onDeleted: () -> Unit,
 ) {
-    if (App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }?.readOnly == true) return
+    if (App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }?.readOnly == true) {
+        // Another listener's, followed: a catalogue unfollows it, where deleting isn't the follower's to do.
+        if (App.source.collectAsState().value.supportsCatalogue) {
+            TextRow(title = "Unfollow Playlist") {
+                confirm("Unfollow this playlist?") {
+                    App.scope.launch { App.playlists.deletePlaylist(playlistId) }
+                    onDeleted()
+                }
+            }
+        }
+        return
+    }
     TextRow(title = "Rename") {
         enterText("Rename Playlist", name, TextKind.NAME) { newName ->
             if (newName.isBlank()) return@enterText
