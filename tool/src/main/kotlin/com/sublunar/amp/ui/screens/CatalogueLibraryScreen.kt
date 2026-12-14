@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.rememberSelection
+import com.sublunar.amp.ui.components.SelectionHeader
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.titleKey
 import com.sublunar.amp.ui.components.indexLetterOf
@@ -81,26 +83,37 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         val lib = library.value
         val shown = remember(read, sort, lib, playlistPlays) { read?.let { sortedHits(it, sort, lib, playlistPlays) } }
         val named = sort.id in NAME_ORDERS
-        LibrarySubPage {
-            AppHeader(
-                onBack = { goBack() },
-                titleContent = { LibrarySearchTitle(category.title) { searchLibrary() } },
-                rightAction = HeaderAction(AppIcons.Sort) {
-                    go { CatalogueMoreScreen(it, category.title, sortKey, sorts.options, viewKey = viewKey, anchor = anchor, default = sorts.default) }
-                },
-            )
+        // Songs, held, offer Select, as a release's do: then ticked, and acted on together from the bar.
+        val selection = rememberSelection("library:${category.name}")
+        val shownTracks = shown.orEmpty().filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
+        val selectionBar = @Composable {
+            SelectionBar(selection) { openSelectionActions(selection.pick(shownTracks) { it.id }, selection) }
+        }
+        LibrarySubPage(bar = selectionBar.takeIf { selection.active }) {
+            if (selection.active) {
+                SelectionHeader(selection)
+            } else {
+                AppHeader(
+                    onBack = { goBack() },
+                    titleContent = { LibrarySearchTitle(category.title) { searchLibrary() } },
+                    rightAction = HeaderAction(AppIcons.Sort) {
+                        go { CatalogueMoreScreen(it, category.title, sortKey, sorts.options, viewKey = viewKey, anchor = anchor, default = sorts.default) }
+                    },
+                )
+            }
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
                 shown.isEmpty() && category != HomeCategory.PLAYLISTS -> EmptyState(emptyNote())
                 else -> {
                     val tracks = shown.filterIsInstance<CatalogueHit.OfTrack>().map { it.track }
-                    val grid = view == CatalogueView.GRID
+                    // Ticks need rows: a grid is a list while selecting.
+                    val grid = view == CatalogueView.GRID && !selection.active
                     val rows = if (grid) shown.chunked(GRID_ACROSS) else shown.map { listOf(it) }
                     val letters = if (!named) emptyList() else rows.map { indexLetterOf(nameKey(it.first(), sort.id, lib)) }
                     val newRow = category == HomeCategory.PLAYLISTS
-                    IndexedList(anchor = anchor, letters = letters, headerCount = if (newRow) 1 else 0, reversed = sort.reversed) {
-                        if (newRow) {
+                    IndexedList(anchor = anchor, letters = letters, headerCount = if (newRow && !selection.active) 1 else 0, reversed = sort.reversed) {
+                        if (newRow && !selection.active) {
                             item(key = "new") {
                                 PlayAllRow(AppIcons.Add, "New Playlist", headsList = true, oneLineList = true) { newPlaylist() }
                             }
@@ -121,8 +134,17 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                         } else {
                             items(shown, key = { it.key }) { hit ->
                                 // In the mixed lists, each row says what it is.
-                                CatalogueHitRow(hit, kind = category in MIXED, onArtist = ::openLibraryArtist, onLabel = ::openLibraryLabel) { track ->
-                                    playFromRow(tracks, tracks.indexOf(track))
+                                CatalogueHitRow(
+                                    hit,
+                                    kind = category in MIXED,
+                                    onArtist = ::openLibraryArtist,
+                                    onLabel = ::openLibraryLabel,
+                                    selected = { track -> if (selection.active) track.id in selection.selected else null },
+                                    onHoldTrack = { track ->
+                                        if (!selection.active) go { TrackActionsScreen(it, track.id, known = track, onSelect = { selection.begin(track.id) }) }
+                                    },
+                                ) { track ->
+                                    if (selection.active) selection.toggle(track.id) else playFromRow(tracks, tracks.indexOf(track))
                                 }
                             }
                         }

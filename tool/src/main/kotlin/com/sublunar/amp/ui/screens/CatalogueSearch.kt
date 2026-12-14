@@ -214,6 +214,10 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
     onLabel: ((CatalogueLabel) -> Unit)? = null,
     /** Which songs have a heart on their row: liked ones, in the lists Qobuz's app marks them in. */
     heart: (Track) -> Boolean = { false },
+    /** A song's tick while its list is selecting; null when it isn't. */
+    selected: (Track) -> Boolean? = { null },
+    /** A song held, where its list does more than the song's own sheet: Select. */
+    onHoldTrack: ((Track) -> Unit)? = null,
     onTrack: (Track) -> Unit,
 ) {
     when (hit) {
@@ -250,8 +254,9 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             coverArtId = hit.track.coverArtId,
             modifier = modifier,
             heart = heart(hit.track),
+            selected = selected(hit.track),
             onClick = { onTrack(hit.track) },
-            onLongClick = { go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },
+            onLongClick = { onHoldTrack?.invoke(hit.track) ?: go { TrackActionsScreen(it, hit.track.id, known = hit.track) } },
         )
         is CatalogueHit.OfPlaylist -> TrackRow(
             title = hit.playlist.name,
