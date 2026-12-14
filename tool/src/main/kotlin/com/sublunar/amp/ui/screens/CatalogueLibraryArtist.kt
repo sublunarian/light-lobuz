@@ -1,13 +1,15 @@
 package com.sublunar.amp.ui.screens
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -114,7 +116,7 @@ class CatalogueLibraryArtistScreen(
                     item(key = "name") {
                         Column {
                             ArtistNameCard(name, photo, inList = true) { nameBottomPx = it }
-                            CenteredLine(if (label) "Label" else "Artist", dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
+                            KindLine(if (label) "Label" else "Artist")
                             if (label) {
                                 ArtistPageLink("Go to label page") { openCatalogueLabel(id, name) }
                             } else {
@@ -170,7 +172,7 @@ class CatalogueLibraryArtistScreen(
 
 /** A line centred on the screen under an artist's name: a list keeps the scroll bar's lane on the right. */
 @Composable
-internal fun CenteredLine(text: String, dim: Boolean, size: Int, line: Int, role: TextRole) {
+internal fun CenteredLine(text: String, dim: Boolean, size: Int, line: Int, role: TextRole, modifier: Modifier = Modifier) {
     AppText(
         text,
         pxSp(size),
@@ -179,9 +181,33 @@ internal fun CenteredLine(text: String, dim: Boolean, size: Int, line: Int, role
         dim = dim,
         align = TextAlign.Center,
         maxLines = 1,
-        modifier = Modifier.fillMaxWidth().padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX)),
+        modifier = modifier.fillMaxWidth().padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX)),
     )
 }
+
+/** "Artist" or "Label", close under the name; what comes after keeps its distance. */
+@Composable
+internal fun KindLine(text: String) {
+    CenteredLine(
+        text,
+        dim = true,
+        size = LightType.DETAIL_PX,
+        line = LightType.DETAIL_LINE_PX,
+        role = TextRole.Detail,
+        modifier = Modifier.pulledUp(px(KIND_LINE_PULL_PX)),
+    )
+    Spacer(Modifier.height(px(KIND_LINE_PULL_PX)))
+}
+
+/** Drawn [by] higher and laid out that much shorter. */
+internal fun Modifier.pulledUp(by: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val pull = by.roundToPx().coerceAtMost(placeable.height)
+    layout(placeable.width, placeable.height - pull) { placeable.place(0, -pull) }
+}
+
+/** How much nearer the name "Artist" or "Label" sits than a line would. */
+internal const val KIND_LINE_PULL_PX = 22
 
 /** "Go to artist page", as Qobuz's app words it: centred, a link and not a heading. */
 @Composable

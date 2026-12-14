@@ -361,6 +361,7 @@ private fun LabelNameCard(name: String, imageId: String?, hidden: Boolean, onBot
             exact = true,
             modifier = Modifier.fillMaxWidth().onGloballyPositioned { onBottom(it.boundsInParent().bottom.toInt()) },
         )
+        // As close as an artist's: their name card leaves a gap this one doesn't.
         AppText(
             "Label",
             pxSp(LightType.DETAIL_PX),
@@ -368,8 +369,9 @@ private fun LabelNameCard(name: String, imageId: String?, hidden: Boolean, onBot
             role = TextRole.Detail,
             dim = true,
             align = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.pulledUp(px(KIND_LINE_PULL_PX - NAME_CARD_GAP_PX)).fillMaxWidth(),
         )
+        Spacer(Modifier.height(px(KIND_LINE_PULL_PX - NAME_CARD_GAP_PX)))
     }
 }
 
@@ -399,6 +401,9 @@ private fun LabelPlayRow(followed: Boolean, onPlay: () -> Unit, onFollow: () -> 
 /** A label's picture: an artist's photo's size. */
 private const val LABEL_ART_PX = ARTIST_PHOTO_PX
 private const val LABEL_ART_GAP_PX = 50
+
+/** The gap an artist's name card leaves under the name. */
+private const val NAME_CARD_GAP_PX = 16
 
 /** Each glyph's touch area, as the artist page's play row has them. */
 private const val LABEL_GLYPH_COLUMN_PX = 200

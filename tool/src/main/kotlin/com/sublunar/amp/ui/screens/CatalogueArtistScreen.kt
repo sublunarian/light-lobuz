@@ -163,7 +163,7 @@ class CatalogueArtistScreen(
                         item(key = "name") {
                             Column {
                                 ArtistNameCard(title, photo, inList = true) { nameBottomPx = it }
-                                CenteredLine("Artist", dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
+                                KindLine("Artist")
                                 val bio = remember(shown.bio) { bioParagraphs(shown.bio) }
                                 BioLine(bio) { go { ArtistBioScreen(it, title, bio) } }
                             }
