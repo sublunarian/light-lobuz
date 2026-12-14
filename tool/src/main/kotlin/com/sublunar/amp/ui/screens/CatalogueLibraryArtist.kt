@@ -126,6 +126,7 @@ class CatalogueLibraryArtistScreen(
                         shown == null && failed.value -> item(key = "note") { CenteredNote("Qobuz didn't answer") }
                         shown == null -> item(key = "note") { CenteredNote("Loading…") }
                     }
+                    if (tracks.isNotEmpty()) item(key = "tracks") { ShelfHeading("Added Tracks", first = true, onSeeAll = null) }
                     items(tracks, key = { "tr-${it.id}" }) { track ->
                         TrackRow(
                             title = track.title,
@@ -136,7 +137,7 @@ class CatalogueLibraryArtistScreen(
                         )
                     }
                     if (releases.isNotEmpty()) {
-                        if (tracks.isNotEmpty()) item(key = "gap") { Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX))) }
+                        item(key = "releases") { ShelfHeading("Added Releases", first = tracks.isEmpty(), onSeeAll = null) }
                         catalogueGrid(releases, key = { it.id }) { album: Album, cell ->
                             ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
                                 openAlbum(album.id, Parent.Here)
