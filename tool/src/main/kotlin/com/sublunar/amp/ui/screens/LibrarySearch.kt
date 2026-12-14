@@ -1,5 +1,8 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.data.ArtistCredit
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
