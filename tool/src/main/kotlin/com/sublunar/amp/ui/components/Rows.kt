@@ -233,7 +233,7 @@ private fun LikedHeart(textPx: Int) {
     val grey = LocalGreyText.current
     AppIcon(
         HeartFilledSymbol,
-        size = px(textPx * 3 / 4),
+        size = px(textPx * 4 / 5),
         tint = if (grey) LightThemeTokens.colors.contentSecondary else LightThemeTokens.colors.content,
         modifier = if (grey) Modifier else Modifier.alpha(LocalDimTextAlpha.current),
     )
