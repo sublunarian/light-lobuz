@@ -30,26 +30,6 @@ Qobuz is a trademark of its owner.
 
 Full tracks need a Qobuz subscription. Without one, only 30-second previews play.
 
-## Installing
-
-Turn on Developer mode at
-[dashboard.thelightphone.com](https://dashboard.thelightphone.com), then set
-the phone's Settings → Developer to show all tools.
-
-USB debugging needs to be on, in Android's own settings rather than LightOS's:
-**Developer options → USB debugging**. Then take the APK from
-[Releases](../../releases) and either drop it on
-[Light Phone Manager](https://github.com/greghare/light-phone-manager), or:
-
-```bash
-adb install -r lobuz-*.apk
-```
-
-Open Lobuz and sign in to Qobuz.
-
-To update, install the new APK the same way. Don't uninstall first: that
-deletes your sign-in and settings.
-
 Hold a song, album or playlist for its options. Settings is the gear at the top
 of the Library page.
 
