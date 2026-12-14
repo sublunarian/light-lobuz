@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import com.sublunar.amp.ui.components.listPadding
+import com.thelightphone.sdk.SimpleLightScreen
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -24,7 +28,7 @@ import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.px
 import com.thelightphone.sdk.SealedLightActivity
 
-/** How a catalogue list is laid out: rows, or covers two across with their names under them. */
+/** How a catalogue list is laid out: rows, or covers in a grid with their names under them. */
 enum class CatalogueView { LIST, GRID }
 
 /** One way a catalogue list can be ordered: [id] is what is kept. */
@@ -46,9 +50,9 @@ fun rememberCatalogueView(key: String, default: CatalogueView = CatalogueView.LI
     CataloguePrefs.values.collectAsState().value[key]?.let { kept -> CatalogueView.entries.firstOrNull { it.name == kept } } ?: default
 
 /**
- * A catalogue list's More: its orders, the one in effect with its direction's
- * arrow, a tap on it turning it round; then List or Grid, where [viewKey] is
- * given. A choice closes the menu, back to the list in its new order.
+ * A catalogue list's More, as Amp's: View, then Sort by, each with its value,
+ * each opening a picker whose choice closes both, back to the list in its new
+ * order or layout. A row with nothing to choose isn't there.
  */
 class CatalogueMoreScreen(
     sealed: SealedLightActivity,
@@ -64,11 +68,83 @@ class CatalogueMoreScreen(
 
     @Composable
     override fun Content() {
-        val sort = (default ?: options.firstOrNull())?.let { rememberCatalogueSort(sortKey, it) }
+        val fallback = default ?: options.firstOrNull()
+        val sort = fallback?.let { rememberCatalogueSort(sortKey, it) }
         val view = viewKey?.let { rememberCatalogueView(it) }
         ListScreen(onBack = { goBack() }, title = title, headingRows = true) {
             ScrollableList {
-                if (sort != null) items(options, key = { it.id }) { option ->
+                if (viewKey != null && view != null) {
+                    item(key = "view") {
+                        TextRow(title = "View", value = if (view == CatalogueView.GRID) "Grid" else "List") {
+                            change { CatalogueViewScreen(it, title, viewKey) }
+                        }
+                    }
+                }
+                if (sort != null && fallback != null) {
+                    item(key = "sort") {
+                        val option = options.firstOrNull { it.id == sort.id } ?: fallback
+                        TextRow(
+                            title = "Sort by",
+                            value = option.label,
+                            valueTrailing = { SortArrow(option, sort) },
+                        ) {
+                            change { CatalogueSortScreen(it, title, sortKey, options, anchor, fallback) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A picker, left with once it has been used — see MoreScreen.change. */
+    private fun change(factory: (SealedLightActivity) -> SimpleLightScreen<Unit>) {
+        navigateTo(factory, resultCallback = { goBack() })
+    }
+}
+
+/** List or Grid for a catalogue list: picking one keeps it and closes, back through its More. */
+class CatalogueViewScreen(
+    sealed: SealedLightActivity,
+    private val pageTitle: String,
+    private val viewKey: String,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val view = rememberCatalogueView(viewKey)
+        ListScreen(onBack = { goBack() }, title = "View", subtitle = pageTitle, headingRows = true) {
+            Column(modifier = Modifier.fillMaxSize().padding(listPadding())) {
+                TextRow(title = "List", checked = view == CatalogueView.LIST) { choose(CatalogueView.LIST) }
+                TextRow(title = "Grid", checked = view == CatalogueView.GRID) { choose(CatalogueView.GRID) }
+            }
+        }
+    }
+
+    private fun choose(view: CatalogueView) {
+        CataloguePrefs.set(viewKey, view.name)
+        goBack(Unit)
+    }
+}
+
+/**
+ * Sort by for a catalogue list, as a tab's: a new order applies and closes, the
+ * one in effect again turns it round, and its arrow says which way it runs.
+ */
+class CatalogueSortScreen(
+    sealed: SealedLightActivity,
+    private val pageTitle: String,
+    private val sortKey: String,
+    private val options: List<CatalogueSortOption>,
+    private val anchor: String?,
+    private val default: CatalogueSortOption,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val sort = rememberCatalogueSort(sortKey, default)
+        ListScreen(onBack = { goBack() }, title = "Sort by", subtitle = pageTitle, headingRows = true) {
+            ScrollableList {
+                items(options, key = { it.id }) { option ->
                     val selected = option.id == sort.id
                     TextRow(
                         title = option.label,
@@ -76,32 +152,25 @@ class CatalogueMoreScreen(
                             val reversed = selected && !sort.reversed
                             CataloguePrefs.set(sortKey, if (reversed) "${option.id}:reversed" else option.id)
                             anchor?.let { ScrollAnchors.clear(it) }
-                            goBack()
+                            goBack(Unit)
                         },
-                        trailing = {
-                            if (selected) {
-                                val descending = option.descendingByNature != sort.reversed
-                                AppIcon(if (descending) AppIcons.ArrowDownward else AppIcons.ArrowUpward, size = px(SORT_ARROW_PX))
-                            }
-                        },
+                        trailing = { if (selected) SortArrow(option, sort) },
                     )
-                }
-                if (viewKey != null && view != null) {
-                    item(key = "view") {
-                        TextRow(title = "View", value = if (view == CatalogueView.GRID) "Grid" else "List") {
-                            CataloguePrefs.set(viewKey, if (view == CatalogueView.GRID) CatalogueView.LIST.name else CatalogueView.GRID.name)
-                            goBack()
-                        }
-                    }
                 }
             }
         }
     }
 }
 
+@Composable
+private fun SortArrow(option: CatalogueSortOption, sort: CatalogueSort) {
+    val descending = option.descendingByNature != sort.reversed
+    AppIcon(if (descending) AppIcons.ArrowDownward else AppIcons.ArrowUpward, size = px(SORT_ARROW_PX))
+}
+
 /**
- * [items] two across as rows of a list, each [tile] half the width less the
- * gap between them: the grid a list can scroll with whatever else it holds.
+ * [items] [GRID_ACROSS] across as rows of a list, each [tile] its share of the
+ * width less the gaps between them: the grid a list can scroll with whatever else it holds.
  */
 fun <T> LazyListScope.catalogueGrid(
     items: List<T>,
@@ -126,8 +195,8 @@ fun <T> LazyListScope.catalogueGrid(
     }
 }
 
-/** Two across, as Qobuz's app lays out a list of releases. */
-const val GRID_ACROSS = 2
+/** Three across. */
+const val GRID_ACROSS = 3
 
 /** Between one row of the grid and the next. */
 private const val GRID_ROW_GAP_PX = 44
