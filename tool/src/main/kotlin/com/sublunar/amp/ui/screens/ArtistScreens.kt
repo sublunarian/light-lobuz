@@ -416,7 +416,14 @@ internal class ArtistPhoto(val image: ImageBitmap?, val onHold: () -> Unit)
  * name's text ends.
  */
 @Composable
-internal fun ArtistNameCard(name: String, photo: ArtistPhoto?, inList: Boolean, onBottom: (Int) -> Unit) {
+internal fun ArtistNameCard(
+    name: String,
+    photo: ArtistPhoto?,
+    inList: Boolean,
+    /** Lobuz: the name tapped, where it does something (a bio, unmarked). */
+    onNameClick: (() -> Unit)? = null,
+    onBottom: (Int) -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -443,6 +450,7 @@ internal fun ArtistNameCard(name: String, photo: ArtistPhoto?, inList: Boolean, 
             exact = true,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (onNameClick != null) Modifier.appClickable(onClick = onNameClick) else Modifier)
                 .onGloballyPositioned { onBottom(it.boundsInParent().bottom.toInt()) },
         )
     }
