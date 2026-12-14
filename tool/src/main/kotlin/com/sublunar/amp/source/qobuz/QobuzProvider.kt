@@ -59,6 +59,12 @@ object QobuzProvider : SourceProvider {
     override fun attach(filesDir: java.io.File) {
         QobuzKeyStore.attach(filesDir)
         QobuzOutbox.attach(filesDir)
+        QobuzLibraryStore.attach(filesDir)
+    }
+
+    /** The library kept for the pages goes with the sign-in; the downloads go with the source. */
+    override suspend fun signOut(source: MusicSource) {
+        QobuzLibraryStore.forget(source.userId)
     }
 
     override fun createClient(source: MusicSource): MusicServer? =

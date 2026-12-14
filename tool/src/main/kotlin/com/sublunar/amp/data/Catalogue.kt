@@ -24,7 +24,7 @@ enum class CatalogueFilter(val label: String) {
 /** An artist as a catalogue knows them: by id, where the library's artists are names. */
 data class CatalogueArtist(val id: String, val name: String, val imageId: String?)
 
-data class CatalogueLabel(val id: String, val name: String)
+data class CatalogueLabel(val id: String, val name: String, val imageId: String? = null)
 
 /** One row of catalogue results. [key] is unique within one result list. */
 sealed interface CatalogueHit {
@@ -89,6 +89,18 @@ class CatalogueLibrary(
     val artists: List<CatalogueArtist>,
     val favorites: List<CatalogueHit>,
     val following: List<CatalogueHit>,
+    /** The labels followed and those of what was added, newest first. */
+    val labels: List<CatalogueLabel> = emptyList(),
+    /** How many of the tracks and releases added are each label's, by label id: Most Present. */
+    val labelCounts: Map<String, Int> = emptyMap(),
+    /** When each entry was added or followed, by its [CatalogueHit.key]. */
+    val addedAt: Map<String, Long> = emptyMap(),
+    /** When each entry last began to play on this phone, by its key: an artist or label by their songs'. */
+    val playedAt: Map<String, Long> = emptyMap(),
+    /** The label each track and release added is on, by its key. */
+    val labelOf: Map<String, String> = emptyMap(),
+    /** The artists each track and release added is by, by its key: its own and its release's. */
+    val artistsOf: Map<String, Set<String>> = emptyMap(),
 )
 
 /**

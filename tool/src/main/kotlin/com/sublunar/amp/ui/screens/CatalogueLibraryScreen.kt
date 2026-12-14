@@ -32,8 +32,9 @@ import kotlinx.coroutines.CancellationException
  */
 class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: HomeCategory) : AmpScreen<Unit>(sealed) {
 
-    // On the screen, which outlives its composition under the pages it opens.
-    private val hits = mutableStateOf<List<CatalogueHit>?>(null)
+    // On the screen, which outlives its composition under the pages it opens;
+    // from the last time the list showed, so it opens at once.
+    private val hits = mutableStateOf(lastShown[category])
     private val failed = mutableStateOf(false)
 
     @Composable
@@ -42,7 +43,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         LaunchedEffect(changes) {
             val catalogue = App.serverClient.value as? CatalogueServer ?: return@LaunchedEffect
             try {
-                hits.value = catalogue.read()
+                hits.value = catalogue.read().also { lastShown[category] = it }
                 failed.value = false
             } catch (e: CancellationException) {
                 throw e
@@ -115,6 +116,9 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         else -> "No favorites yet"
     }
 }
+
+/** Each list as it last showed, for it to open on while it is read again. */
+private val lastShown = java.util.concurrent.ConcurrentHashMap<HomeCategory, List<CatalogueHit>>()
 
 /** The lists that mix kinds, where each row says what it is. */
 private val MIXED = setOf(HomeCategory.FAVORITES, HomeCategory.RECENT, HomeCategory.PURCHASED)

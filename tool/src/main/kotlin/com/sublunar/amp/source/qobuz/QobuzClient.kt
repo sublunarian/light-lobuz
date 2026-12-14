@@ -1,5 +1,6 @@
 package com.sublunar.amp.source.qobuz
 
+import com.sublunar.amp.App
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
 import com.sublunar.amp.data.Catalogue
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.add
@@ -122,13 +124,23 @@ class QobuzClient(
             LikeTarget.ARTIST -> "artist_ids"
         }
         api.postForm(if (liked) "favorite/create" else "favorite/delete", form = listOf(field to id))
-        favoritesLock.withLock { favoritesRead = null }
+        favoritesLock.withLock {
+            favoritesRead = null
+            changedHere += field
+        }
         Catalogue.libraryChanged()
     }
 
     override suspend fun getPlaylists(): List<Playlist> = userPlaylists().map { it.toPlaylist(userId) }
 
-    private suspend fun userPlaylists(): List<QobuzPlaylist> {
+    /** The playlists, read now, and kept for the library pages. [stamp] is Qobuz's time of their last change, where it was asked. */
+    private suspend fun userPlaylists(stamp: Long? = null): List<QobuzPlaylist> =
+        readUserPlaylists().also { read ->
+            playlistsHeld = read
+            QobuzLibraryStore.update(userId) { it.copy(playlists = read, stamps = (it.stamps ?: QobuzStamps()).copy(playlists = stamp)) }
+        }
+
+    private suspend fun readUserPlaylists(): List<QobuzPlaylist> {
         val playlists = mutableListOf<QobuzPlaylist>()
         var offset = 0
         do {
@@ -260,9 +272,9 @@ class QobuzClient(
         return playlistEntries(id).map { it.id.toString() } == orderedSongIds
     }
 
-    // --- Favorites, read once for a sync's several questions --------------------
+    // --- Favorites: read for a sync's several questions, kept for the library pages ----
 
-    private class Favorites(
+    private data class Favorites(
         val albums: List<QobuzAlbum>,
         val tracks: List<QobuzTrack>,
         val artists: List<QobuzArtist>,
@@ -272,18 +284,195 @@ class QobuzClient(
     private val favoritesLock = Mutex()
     private var favoritesRead: Pair<Long, Favorites>? = null
 
+    /** The parts liked or unliked here since they were read, by favorite/create's field: read again, whatever Qobuz's stamps say. */
+    private val changedHere = HashSet<String>()
+
+    /** The playlists and purchases as last read, for the library pages. */
+    @Volatile private var playlistsHeld: List<QobuzPlaylist>? = null
+    @Volatile private var purchasesHeld: Pair<List<QobuzAlbum>, List<QobuzTrack>>? = null
+
+    private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * The favorites as Qobuz has them now, for a sync: read again after a
+     * minute, and then only the parts Qobuz says changed since the copy kept.
+     */
     private suspend fun favorites(): Favorites = favoritesLock.withLock {
-        favoritesRead?.takeIf { System.currentTimeMillis() - it.first < FAVORITES_FRESH_MS }?.let { return it.second }
+        favoritesRead?.takeIf { changedHere.isEmpty() && System.currentTimeMillis() - it.first < FAVORITES_FRESH_MS }?.let { return it.second }
+        readFavorites(lastUpdate())
+    }
+
+    /** Under [favoritesLock]: the parts [stamps] says changed since the copy kept, read again, the rest kept. */
+    private suspend fun readFavorites(stamps: QobuzStamps?): Favorites {
+        val kept = QobuzLibraryStore.load(userId)
+        val before = kept?.stamps
+        fun <T> same(field: String, stamp: (QobuzStamps) -> Long?, list: List<T>?): List<T>? {
+            val now = stamps?.let(stamp) ?: return null
+            return list?.takeIf { field !in changedHere && before?.let(stamp) == now }
+        }
+        var labelsRead = true
         val read = Favorites(
-            albums = favoritePages("albums") { it.albums },
-            tracks = favoritePages("tracks") { it.tracks },
-            artists = favoritePages("artists") { it.artists },
+            albums = same("album_ids", { it.albums }, kept?.albums) ?: favoritePages("albums") { it.albums },
+            tracks = same("track_ids", { it.tracks }, kept?.tracks) ?: favoritePages("tracks") { it.tracks },
+            artists = same("artist_ids", { it.artists }, kept?.artists) ?: favoritePages("artists") { it.artists },
             // Followed labels are the library home's alone: a failure there costs nothing else.
-            labels = runCatching { favoritePages("labels") { it.labels } }.getOrDefault(emptyList()),
+            labels = same("label_ids", { it.labels }, kept?.labels)
+                ?: runCatching { favoritePages("labels") { it.labels } }.onFailure { labelsRead = false }.getOrDefault(emptyList()),
         )
+        changedHere.clear()
         favoritesRead = System.currentTimeMillis() to read
+        QobuzLibraryStore.update(userId) {
+            it.copy(
+                albums = read.albums,
+                tracks = read.tracks,
+                artists = read.artists,
+                labels = read.labels,
+                stamps = (it.stamps ?: QobuzStamps()).copy(
+                    albums = stamps?.albums,
+                    tracks = stamps?.tracks,
+                    artists = stamps?.artists,
+                    labels = stamps?.labels?.takeIf { labelsRead },
+                ),
+            )
+        }
+        return read
+    }
+
+    /** When each part of the library last changed, as Qobuz keeps it: null when it won't say. */
+    private suspend fun lastUpdate(): QobuzStamps? = try {
+        serverJson.decodeFromString<QobuzLastUpdate>(api.get("user/lastUpdate")).lastUpdate
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("AmpSync", "Qobuz's last change not read: ${e.logName()}")
+        null
+    }
+
+    /**
+     * What the library pages show: the favorites as last read, at once (from
+     * the copy kept on the phone, after a restart), read again behind them
+     * when they may be old. A like made here is waited for.
+     */
+    private suspend fun shownFavorites(): Favorites {
+        if (favoritesLock.withLock { changedHere.isNotEmpty() }) return favorites()
+        favoritesRead?.let { (at, held) ->
+            if (System.currentTimeMillis() - at >= FAVORITES_FRESH_MS) refreshBehind()
+            return held
+        }
+        val kept = QobuzLibraryStore.load(userId)
+        if (kept?.albums != null && kept.tracks != null && kept.artists != null) {
+            val held = Favorites(kept.albums, kept.tracks, kept.artists, kept.labels.orEmpty())
+            // As old as can be: the next sync, or the read behind, asks what changed.
+            favoritesLock.withLock { if (favoritesRead == null) favoritesRead = 0L to held }
+            refreshBehind()
+            return held
+        }
+        return favorites()
+    }
+
+    private suspend fun shownPlaylists(): List<QobuzPlaylist> =
+        playlistsHeld ?: QobuzLibraryStore.load(userId)?.playlists?.also { playlistsHeld = it } ?: userPlaylists()
+
+    private suspend fun shownPurchases(): Pair<List<QobuzAlbum>, List<QobuzTrack>> {
+        purchasesHeld?.let { return it }
+        val kept = QobuzLibraryStore.load(userId)
+        if (kept?.purchasedAlbums != null && kept.purchasedTracks != null) {
+            return (kept.purchasedAlbums to kept.purchasedTracks).also { purchasesHeld = it }
+        }
+        return readPurchases(stamp = null)
+    }
+
+    private suspend fun readPurchases(stamp: Long?): Pair<List<QobuzAlbum>, List<QobuzTrack>> = coroutineScope {
+        val albums = async { favoritePages("albums", endpoint = PURCHASES) { it.albums } }
+        val tracks = async { favoritePages("tracks", endpoint = PURCHASES) { it.tracks } }
+        val read = albums.await() to tracks.await()
+        purchasesHeld = read
+        QobuzLibraryStore.update(userId) {
+            it.copy(purchasedAlbums = read.first, purchasedTracks = read.second, stamps = (it.stamps ?: QobuzStamps()).copy(purchases = stamp))
+        }
         read
     }
+
+    /**
+     * The library read again behind the pages showing it: one question to
+     * Qobuz when nothing changed, and the pages told to read again when
+     * something did. Then the pictures the library's answers leave out.
+     */
+    private fun refreshBehind() {
+        if (!refreshing.compareAndSet(false, true)) return
+        App.scope.launch {
+            try {
+                val stamps = lastUpdate()
+                val kept = QobuzLibraryStore.load(userId)
+                val before = favoritesRead?.second
+                val after = favoritesLock.withLock { readFavorites(stamps) }
+                var changed = before != after
+                val playlistStamp = stamps?.playlists
+                if (playlistStamp == null || playlistStamp != kept?.stamps?.playlists || playlistsHeld == null) {
+                    val was = playlistsHeld
+                    changed = (userPlaylists(playlistStamp) != was) || changed
+                }
+                // Purchases only once their page has been opened.
+                val purchaseStamp = stamps?.purchases
+                if (purchasesHeld != null && (purchaseStamp == null || purchaseStamp != kept?.stamps?.purchases)) {
+                    val was = purchasesHeld
+                    changed = (readPurchases(purchaseStamp) != was) || changed
+                }
+                if (changed) Catalogue.libraryChanged()
+                if (fillPictures(after)) Catalogue.libraryChanged()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "Qobuz library not read again: ${e.logName()}")
+            } finally {
+                refreshing.set(false)
+            }
+        }
+    }
+
+    /**
+     * Photos of the library's artists and pictures of its labels, which the
+     * favorites leave out (a song's performer comes without one), asked for
+     * once each and kept. True when any came.
+     */
+    private suspend fun fillPictures(favorites: Favorites): Boolean {
+        val kept = QobuzLibraryStore.load(userId) ?: return false
+        val artistIds = libraryArtists(favorites).filter { it.image?.large == null && it.id.toString() !in kept.artistImages }
+            .map { it.id }.distinct()
+        val labelIds = libraryLabels(favorites).map { it.id }.filter { it.toString() !in kept.labelImages }.distinct()
+        if (artistIds.isEmpty() && labelIds.isEmpty()) return false
+        val photos = HashMap<String, String>()
+        artistIds.chunked(ARTIST_IMAGES_BATCH).forEach { batch ->
+            val body = buildJsonObject { putJsonArray("artist_ids") { batch.forEach { add(it) } } }.toString()
+            val answered = serverJson.decodeFromString<List<QobuzArtistImage>>(api.postJson("artist/getImage", body))
+                .associateBy { it.id }
+            batch.forEach { id ->
+                val image = answered[id]?.takeIf { !it.hash.isNullOrBlank() && !it.format.isNullOrBlank() }
+                photos[id.toString()] = image?.let { "$ARTIST_IMAGES${it.hash}.${it.format}" }.orEmpty()
+            }
+        }
+        val pictures = HashMap<String, String>()
+        labelIds.chunked(LABEL_LIST_BATCH).forEach { batch ->
+            val body = buildJsonObject { putJsonArray("labels_id") { batch.forEach { add(it) } } }.toString()
+            val answered = runCatching {
+                serverJson.decodeFromString<QobuzLabelList>(api.postJson("label/getList", body)).labels?.items.orEmpty()
+            }.onFailure { Log.w("AmpSync", "Qobuz labels' pictures not read: ${it.logName()}") }.getOrNull() ?: return@forEach
+            val byId = answered.associateBy { it.id }
+            batch.forEach { id -> pictures[id.toString()] = byId[id]?.imageUrl().orEmpty() }
+        }
+        QobuzLibraryStore.update(userId) { it.copy(artistImages = it.artistImages + photos, labelImages = it.labelImages + pictures) }
+        return photos.values.any { it.isNotEmpty() } || pictures.values.any { it.isNotEmpty() }
+    }
+
+    /** The artists the library lists: followed, and those of what was added. */
+    private fun libraryArtists(favorites: Favorites): List<QobuzArtist> =
+        favorites.artists + favorites.albums.mapNotNull { it.artist } +
+            favorites.tracks.flatMap { listOfNotNull(it.performer, it.album?.artist) }
+
+    /** The labels the library lists: followed, and those of what was added. */
+    private fun libraryLabels(favorites: Favorites): List<QobuzLabel> =
+        (favorites.labels + favorites.albums.mapNotNull { it.label } + favorites.tracks.mapNotNull { it.album?.label })
+            .filter { it.id != 0L && !it.name.isNullOrBlank() }
 
     private suspend fun <T> favoritePages(
         type: String,
@@ -474,16 +663,21 @@ class QobuzClient(
      * artists followed and those of what was added, and what is followed.
      */
     override suspend fun catalogueLibrary(): CatalogueLibrary {
-        val favorites = favorites()
+        val favorites = shownFavorites()
+        val kept = QobuzLibraryStore.load(userId)
+        val photos = kept?.artistImages.orEmpty()
+        val pictures = kept?.labelImages.orEmpty()
         val tracks = favorites.tracks.filter { it.playable }.sortedByDescending { it.favoritedAt ?: 0 }
         val releases = favorites.albums.filter { it.streamable }.sortedByDescending { it.favoritedAt ?: 0 }
         val followed = favorites.artists.sortedByDescending { it.favoritedAt ?: 0 }
-        val labels = favorites.labels.sortedByDescending { it.favoritedAt ?: 0 }
         val trackRows = tracks.map { CatalogueHit.OfTrack(it.toTrack(liked = true)) to (it.favoritedAt ?: 0) }
         val releaseRows = releases.map { CatalogueHit.OfRelease(it.toAlbum(liked = true)) to (it.favoritedAt ?: 0) }
         Catalogue.keep(releaseRows.map { it.first.album })
+        fun QobuzArtist.shown() = toCatalogueArtist().let { a ->
+            if (a.imageId != null) a else a.copy(imageId = photos[a.id]?.takeIf { it.isNotEmpty() })
+        }
         // An artist as recent as the latest thing of theirs added, or their following.
-        val artists = (
+        val artistTimes = (
             followed.map { it to (it.favoritedAt ?: 0) } +
                 releases.mapNotNull { album -> album.artist?.let { it to (album.favoritedAt ?: 0) } } +
                 tracks.mapNotNull { track -> (track.performer ?: track.album?.artist)?.let { it to (track.favoritedAt ?: 0) } }
@@ -491,10 +685,39 @@ class QobuzClient(
             .filter { it.first.id != 0L && !it.first.name.isNullOrBlank() }
             .sortedByDescending { it.second }
             .distinctBy { it.first.id }
-            .map { it.first.toCatalogueArtist() }
+        val artists = artistTimes.map { it.first.shown() }
+        // A label as recent as the latest thing on it added, or its following; as present as what is on it.
+        val labelTimes = (
+            favorites.labels.map { it to (it.favoritedAt ?: 0) } +
+                releases.mapNotNull { album -> album.label?.let { it to (album.favoritedAt ?: 0) } } +
+                tracks.mapNotNull { track -> track.album?.label?.let { it to (track.favoritedAt ?: 0) } }
+            )
+            .filter { it.first.id != 0L && !it.first.name.isNullOrBlank() }
+            .sortedByDescending { it.second }
+            .distinctBy { it.first.id }
+        val labels = labelTimes.map { (label, _) ->
+            label.toCatalogueLabel().copy(imageId = pictures[label.id.toString()]?.takeIf { it.isNotEmpty() })
+        }
+        val labelOf = HashMap<String, String>()
+        releases.forEach { album -> album.label?.takeIf { it.id != 0L }?.let { labelOf["al-${album.id}"] = it.id.toString() } }
+        tracks.forEach { track -> track.album?.label?.takeIf { it.id != 0L }?.let { labelOf["tr-${track.id}"] = it.id.toString() } }
+        val artistsOf = HashMap<String, Set<String>>()
+        releases.forEach { album -> album.artist?.takeIf { it.id != 0L }?.let { artistsOf["al-${album.id}"] = setOf(it.id.toString()) } }
+        tracks.forEach { track ->
+            artistsOf["tr-${track.id}"] = listOfNotNull(track.performer, track.album?.artist)
+                .filter { it.id != 0L }.mapTo(HashSet()) { it.id.toString() }
+        }
+        val addedAt = HashMap<String, Long>()
+        trackRows.forEach { (hit, at) -> addedAt[hit.key] = at }
+        releaseRows.forEach { (hit, at) -> addedAt[hit.key] = at }
+        artistTimes.forEach { (artist, at) -> addedAt["ar-${artist.id}"] = at }
+        labelTimes.forEach { (label, at) -> addedAt["lb-${label.id}"] = at }
+        val played = playedTimes(kept?.played.orEmpty(), labelOf, artists)
         val following = (
-            followed.map { CatalogueHit.OfArtist(it.toCatalogueArtist()) to (it.favoritedAt ?: 0) } +
-                labels.map { CatalogueHit.OfLabel(it.toCatalogueLabel()) to (it.favoritedAt ?: 0) }
+            followed.map { CatalogueHit.OfArtist(it.shown()) to (it.favoritedAt ?: 0) } +
+                favorites.labels.map { label ->
+                    CatalogueHit.OfLabel(labels.firstOrNull { it.id == label.id.toString() } ?: label.toCatalogueLabel()) to (label.favoritedAt ?: 0)
+                }
             ).sortedByDescending { it.second }.map { it.first }
         return CatalogueLibrary(
             tracks = trackRows.map { it.first.track },
@@ -502,7 +725,30 @@ class QobuzClient(
             artists = artists,
             favorites = (trackRows + releaseRows).sortedByDescending { it.second }.map { it.first },
             following = following,
+            labels = labels,
+            labelCounts = labelOf.values.groupingBy { it }.eachCount(),
+            addedAt = addedAt,
+            playedAt = played,
+            labelOf = labelOf,
+            artistsOf = artistsOf,
         )
+    }
+
+    /**
+     * When each entry last began to play here, by its key: songs and releases
+     * as noted, an artist by their name's plays, a label by its releases' and songs'.
+     */
+    private fun playedTimes(noted: Map<String, Long>, labelOf: Map<String, String>, artists: List<CatalogueArtist>): Map<String, Long> {
+        val played = HashMap<String, Long>()
+        noted.forEach { (key, at) -> if (key.startsWith("tr-") || key.startsWith("al-")) played[key] = at }
+        artists.forEach { artist ->
+            QobuzLibraryStore.artistKey(artist.name)?.let { noted[it] }?.let { played["ar-${artist.id}"] = it }
+        }
+        labelOf.forEach { (key, label) ->
+            val at = noted[key] ?: return@forEach
+            if (at > (played["lb-$label"] ?: 0L)) played["lb-$label"] = at
+        }
+        return played
     }
 
     /**
@@ -510,35 +756,28 @@ class QobuzClient(
      * and followed, and the playlists, newest first. A playlist dates from its
      * subscribing, or its making when it is the account's own.
      */
-    override suspend fun catalogueRecent(): List<CatalogueHit> = coroutineScope {
-        val playlists = async { userPlaylists() }
+    override suspend fun catalogueRecent(): List<CatalogueHit> {
         val library = catalogueLibrary()
-        val favorites = favorites()
-        val added = HashMap<String, Long>()
-        favorites.tracks.forEach { added["tr-${it.id}"] = it.favoritedAt ?: 0 }
-        favorites.albums.forEach { added["al-${it.id}"] = it.favoritedAt ?: 0 }
-        favorites.artists.forEach { added["ar-${it.id}"] = it.favoritedAt ?: 0 }
-        favorites.labels.forEach { added["lb-${it.id}"] = it.favoritedAt ?: 0 }
-        val lists = playlists.await().map { playlist ->
+        val added = HashMap(library.addedAt)
+        val lists = shownPlaylists().map { playlist ->
             CatalogueHit.OfPlaylist(playlist.toPlaylist(userId), playlist.owner?.name.orEmpty())
                 .also { added[it.key] = playlist.subscribedAt ?: playlist.createdAt }
         }
-        (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
+        return (library.favorites + library.following + lists).sortedByDescending { added[it.key] ?: 0 }
     }
 
     /** What the account bought, as Qobuz's Purchases lists it: releases and tracks together, newest first. */
-    override suspend fun cataloguePurchases(): List<CatalogueHit> = coroutineScope {
-        val albums = async { favoritePages("albums", endpoint = PURCHASES) { it.albums } }
-        val tracks = async { favoritePages("tracks", endpoint = PURCHASES) { it.tracks } }
-        val favorites = favorites()
+    override suspend fun cataloguePurchases(): List<CatalogueHit> {
+        val (albums, tracks) = shownPurchases()
+        val favorites = shownFavorites()
         val likedAlbums = favorites.albums.mapTo(HashSet()) { it.id }
         val likedTracks = favorites.tracks.mapTo(HashSet()) { it.id }
-        val releaseRows = albums.await().filter { it.streamable }
+        val releaseRows = albums.filter { it.streamable }
             .map { CatalogueHit.OfRelease(it.toAlbum(liked = it.id in likedAlbums)) to (it.purchasedAt ?: 0) }
-        val trackRows = tracks.await().filter { it.playable }
+        val trackRows = tracks.filter { it.playable }
             .map { CatalogueHit.OfTrack(it.toTrack(liked = it.id in likedTracks)) to (it.purchasedAt ?: 0) }
         Catalogue.keep(releaseRows.map { it.first.album })
-        (releaseRows + trackRows).sortedByDescending { it.second }.map { it.first }
+        return (releaseRows + trackRows).sortedByDescending { it.second }.map { it.first }
     }
 
     // --- Radio ---------------------------------------------------------------------
@@ -596,7 +835,12 @@ class QobuzClient(
         positionMs: Long,
         durationMs: Long,
     ) {
-        QobuzPlays.heard(sessionId, songId, state, positionMs, durationMs).forEach { send(it) }
+        val reports = QobuzPlays.heard(sessionId, songId, state, positionMs, durationMs)
+        // For the lists sorted by Recently Played: Qobuz keeps no such record to ask for.
+        if (reports.any { it is QobuzPlays.Report.Start }) {
+            App.playback.currentTrack.value?.takeIf { it.id == songId }?.let { QobuzLibraryStore.notePlayed(userId, it) }
+        }
+        reports.forEach { send(it) }
     }
 
     /** Through the outbox: a report that can't go now is kept and sent again — see [QobuzOutbox]. */
@@ -670,6 +914,9 @@ class QobuzClient(
         /** The most songs a radio request names as heard: the latest of them. */
         private const val RADIO_EXCLUDED = 200
         private const val FAVORITES_FRESH_MS = 60_000L
+        private const val ARTIST_IMAGES_BATCH = 250
+        private const val LABEL_LIST_BATCH = 150
+        private const val ARTIST_IMAGES = "https://static.qobuz.com/images/artists/covers/large/"
         private const val SOFTWARE_VERSION = "Lobuz"
         private const val REPORT_START = "track/reportStreamingStart"
         private const val REPORT_END = "track/reportStreamingEndJson"
