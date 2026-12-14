@@ -28,6 +28,8 @@ class AlbumActionsScreen(
     private val fromAlbumPage: Boolean = false,
     /** Opened under Downloaded: its downloaded songs only, but for the download row — see [downloadedIdsIf]. */
     private val downloaded: Boolean = false,
+    /** Its name, for a release the library doesn't hold (a catalogue's). */
+    private val knownTitle: String? = null,
 ) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     @Composable
@@ -42,7 +44,7 @@ class AlbumActionsScreen(
 
         ListScreen(
             onBack = { goBack() },
-            title = album?.title ?: "Album",
+            title = album?.title ?: knownTitle ?: "Album",
             headingRows = true,
             // Held in a list, it holds more; from the album page's header, it is a More menu.
             sevenRows = !fromAlbumPage,

@@ -141,7 +141,7 @@ class CatalogueLibraryArtistScreen(
                     if (releases.isNotEmpty()) {
                         item(key = "releases") { ShelfHeading("Added Releases", onSeeAll = null) }
                         catalogueGrid(releases, key = { it.id }) { album: Album, cell ->
-                            ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
+                            ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden, onLongClick = { holdRelease(album) }) {
                                 openAlbum(album.id, Parent.Here)
                             }
                         }

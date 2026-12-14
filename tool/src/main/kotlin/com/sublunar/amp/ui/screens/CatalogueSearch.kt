@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.Playlist
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
@@ -240,6 +242,7 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             fallback = AppIcons.Album,
             modifier = modifier,
             onClick = { openAlbum(hit.album.id, Parent.artist(hit.album.artist)) },
+            onLongClick = { holdRelease(hit.album) },
         )
         is CatalogueHit.OfTrack -> TrackRow(
             title = hit.track.title,
@@ -257,8 +260,19 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
             fallback = AppIcons.QueueMusic,
             modifier = modifier,
             onClick = { go { PlaylistDetailScreen(it, hit.playlist.id, hit.playlist.name) } },
+            onLongClick = { holdPlaylist(hit.playlist) },
         )
     }
+}
+
+/** A release held: what can be done with it — play, queue, add, download. */
+internal fun SimpleLightScreen<*>.holdRelease(album: Album) {
+    go { AlbumActionsScreen(it, album.id, knownTitle = album.title) }
+}
+
+/** A playlist held: its menu. */
+internal fun SimpleLightScreen<*>.holdPlaylist(playlist: Playlist) {
+    go { PlaylistActionsScreen(it, playlist.id, playlist.name) }
 }
 
 /**

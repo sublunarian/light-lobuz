@@ -250,7 +250,7 @@ class CatalogueLabelScreen(
                                     Shelf(releases.albums.chunked(2), key = { it.first().id }, artless = coversHidden) { pair, cell ->
                                         pair.forEachIndexed { i, album ->
                                             if (i > 0) Spacer(Modifier.height(px(SHELF_GAP_PX)))
-                                            ShelfTile(album.coverArtId, album.title, album.artist, cell, coversHidden) {
+                                            ShelfTile(album.coverArtId, album.title, album.artist, cell, coversHidden, onLongClick = { holdRelease(album) }) {
                                                 openAlbum(album.id, Parent.Here)
                                             }
                                         }
@@ -265,7 +265,7 @@ class CatalogueLabelScreen(
                                         go { CatalogueReleasesScreen(it, artistId = "", title = awarded.title, key = awarded.key.orEmpty(), labelId = id) }
                                     }
                                     Shelf(awarded.albums, key = { it.id }, across = AWARDED_ACROSS, artless = coversHidden) { album, cell ->
-                                        ShelfTile(album.coverArtId, album.title, album.artist, cell, coversHidden) {
+                                        ShelfTile(album.coverArtId, album.title, album.artist, cell, coversHidden, onLongClick = { holdRelease(album) }) {
                                             openAlbum(album.id, Parent.Here)
                                         }
                                     }
@@ -304,7 +304,7 @@ class CatalogueLabelScreen(
                                         }
                                     }
                                     Shelf(shown.playlists, key = { it.id }, artless = coversHidden) { playlist, cell ->
-                                        ShelfTile(playlist.coverArtId, playlist.name, "", cell, coversHidden) {
+                                        ShelfTile(playlist.coverArtId, playlist.name, "", cell, coversHidden, onLongClick = { holdPlaylist(playlist) }) {
                                             go { PlaylistDetailScreen(it, playlist.id, playlist.name) }
                                         }
                                     }

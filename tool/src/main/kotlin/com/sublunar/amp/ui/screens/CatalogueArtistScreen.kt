@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.rowClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -211,7 +212,7 @@ class CatalogueArtistScreen(
                                     // Critics' picks larger, one and a half across, as Qobuz's app shows them.
                                     val across = if (section === shown.awarded) AWARDED_ACROSS else SHELF_ACROSS
                                     Shelf(section.albums, key = { it.id }, across = across, artless = coversHidden) { album, cell ->
-                                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
+                                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden, onLongClick = { holdRelease(album) }) {
                                             openAlbum(album.id, Parent.Here)
                                         }
                                     }
@@ -223,7 +224,7 @@ class CatalogueArtistScreen(
                                 Column {
                                     ShelfHeading("Playlists") { go { CataloguePlaylistsScreen(it, title, shown.playlists) } }
                                     Shelf(shown.playlists, key = { it.id }, artless = coversHidden) { playlist, cell ->
-                                        ShelfTile(playlist.coverArtId, playlist.name, "", cell, coversHidden) {
+                                        ShelfTile(playlist.coverArtId, playlist.name, "", cell, coversHidden, onLongClick = { holdPlaylist(playlist) }) {
                                             go { PlaylistDetailScreen(it, playlist.id, playlist.name) }
                                         }
                                     }
@@ -374,9 +375,11 @@ internal fun ShelfTile(
     cell: Dp,
     artless: Boolean,
     round: Boolean = false,
+    /** A hold: what can be done with it, as its row's. */
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().appClickable(onClick = onClick)) {
+    Column(Modifier.fillMaxWidth().rowClickable(onClick = onClick, onLongClick = onLongClick)) {
         if (artless) {
             ArtlessCover(title, subtitle, cell)
             return@Column
@@ -661,7 +664,7 @@ class CatalogueReleasesScreen(
                 shown.isEmpty() -> EmptyState("No releases")
                 view == CatalogueView.GRID -> ScrollableList(state = listState) {
                     catalogueGrid(shown, key = { it.id }) { album, cell ->
-                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden) {
+                        ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden, onLongClick = { holdRelease(album) }) {
                             openAlbum(album.id, Parent.Here)
                         }
                     }
