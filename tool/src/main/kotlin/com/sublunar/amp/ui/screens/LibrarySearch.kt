@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.thelightphone.sdk.ui.LightBottomBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -229,15 +230,17 @@ internal fun SimpleLightScreen<*>.SearchView() {
                 ListScrollBar(listState)
             }
         }
+        // Lobuz: the switch test's bar — which search this is, and the switch — under the keys,
+        // and at the foot with the keyboard away.
+        val showResults = { LibraryNav.typing.value = false }
+        val switchBar = if (catalogue) searchSwitchButtons(onSearch = if (typing) showResults else backToTyping) else null
         if (typing) {
             // Return puts the keyboard away to show the results, "No results"
             // included (nothing typed too), so the bar is back to choose from.
-            SearchKeyboard(state) {
-                LibraryNav.typing.value = false
-            }
+            SearchKeyboard(state, bar = switchBar, onReturn = showResults)
+        } else if (switchBar != null) {
+            LightBottomBar(items = switchBar)
         }
-        // Lobuz: the switch test's footer, in the bar's place: which search, and the switch.
-        if (catalogue) CatalogueSearchFooter(onSearch = backToTyping)
     }
 }
 

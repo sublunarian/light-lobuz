@@ -23,7 +23,12 @@ import com.thelightphone.sdk.ui.keyboard.LightEmbeddedLp3Keyboard
  * the keyboard last. Nothing in the SDK is patched for this.
  */
 @Composable
-fun SearchKeyboard(state: TextFieldState, onReturn: () -> Unit) {
+fun SearchKeyboard(
+    state: TextFieldState,
+    /** The bar under the keys, where it isn't the one SEARCH button. */
+    bar: List<LightBarButton?>? = null,
+    onReturn: () -> Unit,
+) {
     val trimTopPx = with(LocalDensity.current) { px(KEYBOARD_TRIM_TOP_PX).roundToPx() }
     // The keys stay as the SDK draws them; only the empty padding it leaves
     // above them is cut, so the results get the room.
@@ -43,7 +48,7 @@ fun SearchKeyboard(state: TextFieldState, onReturn: () -> Unit) {
             LightEmbeddedLp3Keyboard(
                 viewModel = rememberEditingKeyboard(state, onReturn),
                 additionalBottomHeight = 5f.gridUnitsAsDp(),
-                bottomBar = { LightBottomBar(items = listOf(LightBarButton.Text(text = "SEARCH", onClick = onReturn))) },
+                bottomBar = { LightBottomBar(items = bar ?: listOf(LightBarButton.Text(text = "SEARCH", onClick = onReturn))) },
             )
         }
     }

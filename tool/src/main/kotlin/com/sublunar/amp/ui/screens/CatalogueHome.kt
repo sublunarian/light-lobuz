@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.thelightphone.sdk.ui.LightBarButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -549,33 +550,29 @@ fun CatalogueSearchSwitchToggle() {
 }
 
 /**
- * The search page's footer, with the switch test on, where the library's bar
- * is: the search button, saying which search this is (a tap types again), and
- * in Now Playing's place the switch between them. Qobuz's first.
+ * The search's bar with the switch test on, the keyboard's own in SEARCH's
+ * place: its button says which search this is, and the switch at the right
+ * changes it. Qobuz's first. Null with the test off: the bar as it was.
  */
 @Composable
-internal fun CatalogueSearchFooter(onSearch: () -> Unit) {
-    if (!searchSwitchShown()) return
+internal fun searchSwitchButtons(onSearch: () -> Unit): List<LightBarButton?>? {
+    if (!searchSwitchShown()) return null
     val library by CatalogueHomeState.searching.collectAsState()
     val flip = { if (library) CatalogueHomeState.searching.value = false else prepareLibrarySearch() }
-    ActionBar(
-        centre = {
-            Box(Modifier.appClickable(onClick = onSearch).padding(px(SWITCH_LABEL_PAD_PX))) {
-                AppText(
-                    if (library) "SEARCH LIBRARY" else "SEARCH QOBUZ",
-                    pxSp(LightType.DETAIL_PX),
-                    lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-                    role = TextRole.Detail,
-                    maxLines = 1,
-                )
-            }
-        },
-        end = { BarButton(flip) { ToggleMark(library) } },
+    return listOf(
+        null,
+        LightBarButton.Text(if (library) "SEARCH LIBRARY" else "SEARCH QOBUZ", onClick = onSearch),
+        LightBarButton.LightIcon(
+            if (library) LightIcons.TOGGLE_STATE_ON else LightIcons.TOGGLE_STATE_OFF,
+            onClick = flip,
+            contentDescription = if (library) "Search Qobuz instead" else "Search the library instead",
+            sizeUnits = SWITCH_UNITS,
+        ),
     )
 }
 
-/** Around the footer's words, a finger's worth to tap. */
-private const val SWITCH_LABEL_PAD_PX = 24
+/** The switch, as Settings draws it. */
+private const val SWITCH_UNITS = 2.2f
 
 /** Edit Filters: each chip shown or not, those shown in the order dragged. */
 class HomeFiltersScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
