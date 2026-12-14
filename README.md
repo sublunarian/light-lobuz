@@ -1,7 +1,7 @@
 # Lobuz
 
 An unofficial Light Phone III tool for Qobuz: your favorites, playlists and
-purchases, and the whole Qobuz catalogue. Lobuz is in beta.
+purchases, and the whole Qobuz catalogue.
 
 It is built on [Amp](https://github.com/sublunarian/light-amp), is side-load
 only and is not in Light's Tool Library.
@@ -11,7 +11,7 @@ only and is not in Light's Tool Library.
 Lobuz is unofficial. It is not made, endorsed or supported by Qobuz or by
 Light. This application uses the Qobuz API but is not certified by Qobuz.
 
-Lobuz is beta software, provided as is, with no warranty of any kind. It may
+Lobuz is provided as is, with no warranty of any kind. It may
 have bugs and may stop working at any time. By installing or using it, you
 accept all risk and all responsibility for its use.
 
