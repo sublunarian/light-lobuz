@@ -357,7 +357,8 @@ class QobuzClient(
      * when they may be old. A like made here is waited for.
      */
     private suspend fun shownFavorites(): Favorites {
-        if (favoritesLock.withLock { changedHere.isNotEmpty() }) return favorites()
+        // A like or follow made here: read now, and the new artist's or label's picture after.
+        if (favoritesLock.withLock { changedHere.isNotEmpty() }) return favorites().also { picturesBehind(it) }
         favoritesRead?.let { (at, held) ->
             if (System.currentTimeMillis() - at >= FAVORITES_FRESH_MS) refreshBehind()
             return held
@@ -394,6 +395,18 @@ class QobuzClient(
             it.copy(purchasedAlbums = read.first, purchasedTracks = read.second, stamps = (it.stamps ?: QobuzStamps()).copy(purchases = stamp))
         }
         read
+    }
+
+    private fun picturesBehind(favorites: Favorites) {
+        App.scope.launch {
+            try {
+                if (fillPictures(favorites)) Catalogue.libraryChanged()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "Qobuz pictures not read: ${e.logName()}")
+            }
+        }
     }
 
     /**
@@ -454,6 +467,7 @@ class QobuzClient(
                 photos[id.toString()] = image?.let { "$ARTIST_IMAGES${it.hash}.${it.format}" }.orEmpty()
             }
         }
+        if (artistIds.isNotEmpty()) Log.i("AmpSync", "Qobuz artist photos: ${artistIds.size} asked, ${photos.values.count { it.isEmpty() }} without")
         val pictures = HashMap<String, String>()
         labelIds.chunked(LABEL_LIST_BATCH).forEach { batch ->
             val body = buildJsonObject { putJsonArray("labels_id") { batch.forEach { add(it) } } }.toString()
