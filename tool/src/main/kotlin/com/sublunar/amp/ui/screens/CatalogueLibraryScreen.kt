@@ -74,7 +74,8 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
         val coversHidden by App.hideArtwork.collectAsState()
         val photosHidden by App.hideArtistImages.collectAsState()
         val read = if (category == HomeCategory.PLAYLISTS) {
-            remember(playlists) { playlists.map { CatalogueHit.OfPlaylist(it, owner = "") } }
+            // TEMPORARY: once each, while the probe finds where a repeat comes from (it would crash the page).
+            remember(playlists) { playlists.distinctBy { it.id }.map { CatalogueHit.OfPlaylist(it, owner = "") } }
         } else {
             hits.value
         }

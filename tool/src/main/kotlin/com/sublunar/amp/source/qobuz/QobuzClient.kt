@@ -682,6 +682,8 @@ class QobuzClient(
     override suspend fun catalogueLabel(id: String): CatalogueProfile {
         val raw = api.get("label/page", listOf("label_id" to id))
         val page = serverJson.decodeFromString<QobuzLabelPage>(raw)
+        // TEMPORARY: the names of the label page's release lists, for a ready-made popular one.
+        Log.i("LobuzProbe", "label/page lists: ${page.releases.map { it.id }}")
         return page.toPage().also { profile ->
             Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty())
         }
@@ -694,6 +696,7 @@ class QobuzClient(
     override suspend fun catalogueLabelReleases(labelId: String, key: String, byPopularity: Boolean): List<Album> {
         val path = if (key == LABEL_AWARDED) "label/getAwardedReleases" else "label/getAlbums"
         val all = ArrayList<QobuzPageAlbum>()
+        if (byPopularity) probeLabelSort(path, labelId)
         val sort = if (byPopularity) listOf("sort" to "relevant") else emptyList()
         do {
             val page = serverJson.decodeFromString<QobuzReleaseList>(
@@ -702,17 +705,29 @@ class QobuzClient(
             all += page.items
         } while (page.hasMore && page.items.isNotEmpty() && all.size < RELEASES_MAX)
         val albums = QobuzReleaseList(items = all).toAlbums().also { Catalogue.keep(it) }
-        if (byPopularity) probeLabelSort(path, labelId, albums)
         return if (byPopularity) albums else albums.sortedByDescending { it.releaseDate }
     }
 
-    /** TEMPORARY: whether Qobuz ranks a label's releases when asked, by the first ids of both orders. */
-    private suspend fun probeLabelSort(path: String, labelId: String, ranked: List<Album>) {
-        runCatching {
-            val plain = serverJson.decodeFromString<QobuzReleaseList>(
-                api.get(path, listOf("label_id" to labelId, "offset" to "0", "limit" to "10")),
-            ).toAlbums().take(10).map { it.id }
-            Log.i("LobuzProbe", "label releases: relevant differs from plain = ${ranked.take(10).map { it.id } != plain}")
+    /**
+     * TEMPORARY: which order Qobuz takes for a label's releases, "relevant"
+     * being refused (400): each one tried, refused or not, and whether its first
+     * ten differ from the plain order. No ids or values logged.
+     */
+    private suspend fun probeLabelSort(path: String, labelId: String) {
+        suspend fun first(extra: List<Pair<String, String>>): Result<List<String>> = runCatching {
+            serverJson.decodeFromString<QobuzReleaseList>(
+                api.get(path, listOf("label_id" to labelId, "offset" to "0", "limit" to "10") + extra),
+            ).toAlbums().map { it.id }
+        }
+        val plain = first(emptyList()).getOrNull()
+        val tries = listOf(
+            "sort" to "relevant", "sort" to "popularity", "sort" to "popular", "sort" to "best_sellers",
+            "sort" to "most_streamed", "sort" to "release_date", "order" to "popularity", "type" to "most-streamed",
+        )
+        for (extra in tries) {
+            val got = first(listOf(extra))
+            val said = got.fold({ if (plain == null) "answered" else if (it != plain) "DIFFERS" else "same" }, { "refused ${it.logName()}" })
+            Log.i("LobuzProbe", "label releases ${extra.first}=${extra.second}: $said")
         }
     }
 
