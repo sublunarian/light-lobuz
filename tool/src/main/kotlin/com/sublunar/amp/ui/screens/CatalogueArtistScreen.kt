@@ -164,8 +164,6 @@ class CatalogueArtistScreen(
                             Column {
                                 ArtistNameCard(title, photo, inList = true) { nameBottomPx = it }
                                 KindLine("Artist")
-                                val bio = remember(shown.bio) { bioParagraphs(shown.bio) }
-                                BioLine(bio) { go { ArtistBioScreen(it, title, bio) } }
                             }
                         }
                         item(key = "play") {

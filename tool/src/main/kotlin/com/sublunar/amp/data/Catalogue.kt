@@ -73,7 +73,7 @@ class CatalogueProfile(
     val awarded: CatalogueSection? = null,
     /** The catalogue's own playlists of an artist. */
     val playlists: List<Playlist> = emptyList(),
-    /** An artist's biography, or a label's description: HTML of a few tags. */
+    /** A label's description: HTML of a few tags. */
     val bio: String? = null,
 )
 
