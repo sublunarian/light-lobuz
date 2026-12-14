@@ -152,7 +152,12 @@ internal data class QobuzArtistPage(
     val releases: List<QobuzReleaseSection> = emptyList(),
     @SerialName("last_release") val lastRelease: QobuzPageAlbum? = null,
     val playlists: QobuzArtistPlaylists? = null,
+    val biography: QobuzBiography? = null,
 )
+
+/** An artist's biography: HTML of a few tags, its line ends breaks. */
+@Serializable
+internal data class QobuzBiography(val content: String? = null, val source: String? = null)
 
 @Serializable
 internal data class QobuzArtistPlaylists(
@@ -295,6 +300,7 @@ internal fun QobuzArtistPage.toPage(similar: List<CatalogueArtist>, awarded: Lis
         },
         latest = latest?.toAlbum(),
         latestDate = latest?.dates?.original,
+        bio = biography?.content?.takeIf { it.isNotBlank() },
         awarded = albums(awarded).takeIf { it.isNotEmpty() }?.let { CatalogueSection("Critics' Pick", it, key = AWARDED_RELEASES) },
         playlists = playlists?.items.orEmpty().filter { it.id != 0L }.map {
             Playlist(

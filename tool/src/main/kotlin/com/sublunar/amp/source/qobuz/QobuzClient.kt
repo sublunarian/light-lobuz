@@ -1,5 +1,8 @@
 package com.sublunar.amp.source.qobuz
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
@@ -666,14 +669,35 @@ class QobuzClient(
     private val artistIds = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     override suspend fun catalogueLabel(id: String): CatalogueProfile {
-        val page = serverJson.decodeFromString<QobuzLabelPage>(api.get("label/page", listOf("label_id" to id)))
+        val raw = api.get("label/page", listOf("label_id" to id))
+        probeLabelPage(raw)
+        val page = serverJson.decodeFromString<QobuzLabelPage>(raw)
         return page.toPage().also { profile ->
             Catalogue.keep(profile.sections.flatMap { it.albums } + profile.awarded?.albums.orEmpty())
         }
     }
 
-    /** All of a label's releases, or its critics' picks: as many as Qobuz lists, five pages at most. */
-    /** Newest first, sorted here; or most played first, as Qobuz ranks them ("relevant", as an artist's). */
+    /**
+     * TEMPORARY: the label page's field names, no values, with those of its
+     * objects and of its lists' first entries: where Qobuz's app finds a
+     * label's creation, origin, founders and genres.
+     */
+    private fun probeLabelPage(raw: String) {
+        runCatching {
+            fun shape(element: JsonElement, depth: Int): String = when {
+                depth > 2 -> "…"
+                element is JsonObject -> element.entries.joinToString(", ", "{", "}") { (k, v) -> "$k${if (v is JsonObject || v is JsonArray) ":" + shape(v, depth + 1) else ""}" }
+                element is JsonArray -> element.firstOrNull()?.let { "[" + shape(it, depth + 1) + "]" } ?: "[]"
+                else -> ""
+            }
+            Log.i("LobuzProbe", "label/page: ${shape(serverJson.parseToJsonElement(raw), 0)}")
+        }
+    }
+
+    /**
+     * All of a label's releases, or its critics' picks: as many as Qobuz lists, five pages at most.
+     * Newest first, sorted here; or most played first, as Qobuz ranks them ("relevant", as an artist's).
+     */
     override suspend fun catalogueLabelReleases(labelId: String, key: String, byPopularity: Boolean): List<Album> {
         val path = if (key == LABEL_AWARDED) "label/getAwardedReleases" else "label/getAlbums"
         val all = ArrayList<QobuzPageAlbum>()

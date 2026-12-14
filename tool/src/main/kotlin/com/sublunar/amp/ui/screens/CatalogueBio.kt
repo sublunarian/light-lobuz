@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -87,9 +89,9 @@ private fun bioPlain(paragraphs: List<String>): String =
     paragraphs.joinToString(" ") { AnnotatedString.fromHtml(it).text }.replace(Regex("\\s+"), " ").trim()
 
 /**
- * The bio in one line under the artist's name, its words cut to leave room
- * at the line's end for "… READ MORE", which opens it whole: Qobuz's app's
- * way. Nothing where there is no bio.
+ * The bio in two lines at the foot of an artist's or label's page, its words
+ * cut to leave room at the second line's end for "… READ MORE", which opens
+ * it whole: Qobuz's app's way. Nothing where there is no bio.
  */
 @Composable
 internal fun BioLine(paragraphs: List<String>, onOpen: () -> Unit) {
@@ -109,7 +111,12 @@ internal fun BioLine(paragraphs: List<String>, onOpen: () -> Unit) {
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
         val line = remember(plain, widthPx, style) {
-            fun fits(text: String) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width <= widthPx
+            fun fits(text: String) = !measurer.measure(
+                text,
+                style,
+                maxLines = BIO_LINES,
+                constraints = Constraints(maxWidth = widthPx),
+            ).hasVisualOverflow
             if (fits(plain)) {
                 buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append(plain) } }
             } else {
@@ -127,7 +134,22 @@ internal fun BioLine(paragraphs: List<String>, onOpen: () -> Unit) {
                 }
             }
         }
-        Text(line, style = style.copy(color = LightThemeTokens.colors.content), maxLines = 1, softWrap = false)
+        Text(
+            line,
+            style = style.copy(color = LightThemeTokens.colors.content, textAlign = TextAlign.Center),
+            maxLines = BIO_LINES,
+        )
+    }
+}
+
+/** [html]'s two lines at a page's foot, as far below the last list as the lists are apart; nothing without one. */
+@Composable
+internal fun BioFoot(html: String?, onOpen: (List<String>) -> Unit) {
+    val bio = remember(html) { bioParagraphs(html) }
+    if (bio.isEmpty()) return
+    Column {
+        Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX)))
+        BioLine(bio) { onOpen(bio) }
     }
 }
 
@@ -146,7 +168,8 @@ class ArtistBioScreen(
 
     @Composable
     override fun Content() {
-        val style = appTextStyle(pxSp(LightType.FINE_PX), pxSp(LightType.FINE_LINE_PX), TextRole.Fine)
+        // A size under the lists' own: a page of reading.
+        val style = appTextStyle(pxSp(LightType.DETAIL_PX), pxSp(LightType.DETAIL_LINE_PX), TextRole.Detail)
             .copy(color = LightThemeTokens.colors.content)
         val links = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
         LibrarySubPage {
@@ -182,8 +205,11 @@ private val LAST_FM_CREDIT = Regex("(<a [^>]*>)?Read more on Last\\.fm")
 private const val ELLIPSIS = "… "
 private const val READ_MORE = "READ MORE"
 
-/** Above and below the one line, a finger's worth to tap. */
+/** Above and below the lines, a finger's worth to tap. */
 private const val BIO_LINE_PAD_PX = 20
+
+/** The bio's lines at a page's foot. */
+private const val BIO_LINES = 2
 
 /** Between one paragraph and the next. */
 private const val BIO_PARAGRAPH_GAP_PX = 40

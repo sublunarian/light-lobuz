@@ -243,6 +243,7 @@ class CatalogueArtistScreen(
                                 }
                             }
                         }
+                        item(key = "bio") { BioFoot(shown.bio) { bio -> go { ArtistBioScreen(it, title, bio) } } }
                         item(key = "end") { Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX))) }
                       }
                     }

@@ -1,5 +1,9 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.BLEED_SPARE_PX
+import com.sublunar.amp.ui.components.HEADER_BAR_PX
+import com.sublunar.amp.ui.components.HeaderOverPage
+import com.sublunar.amp.ui.components.headerTakesOverPx
 import com.sublunar.amp.data.titleKey
 import com.sublunar.amp.ui.components.indexLetterOf
 import androidx.compose.foundation.layout.Arrangement
@@ -210,27 +214,43 @@ class CatalogueLabelScreen(
         val followed = library.value?.following?.any { it.key == "lb-$id" } == true
         val listState = rememberListAnchor(place)
         var nameBottomPx by remember(id) { mutableStateOf(Int.MAX_VALUE) }
-        val nameScrolledAway by remember {
-            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= nameBottomPx }
+        val photo = rememberCataloguePhoto(title, shown?.imageId)
+        val bleeds = photo != null
+        val takesOverPx = headerTakesOverPx(nameBottomPx, bleeds)
+        val nameScrolledAway by remember(takesOverPx) {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= takesOverPx }
         }
         val coversHidden by App.hideListArtwork.collectAsState()
         val photosHidden by App.hideArtistImages.collectAsState()
         val songLiked = rememberSongLiked()
 
         LibrarySubPage {
-            AppHeader(onBack = { goBack() }, title = title, titleShown = shown == null || nameScrolledAway)
+          HeaderOverPage(
+            bleeds = bleeds,
+            solid = nameScrolledAway,
+            header = { AppHeader(onBack = { goBack() }, title = title, titleShown = shown == null || nameScrolledAway) },
+          ) {
             when {
                 shown == null && failed.value -> EmptyState("Qobuz didn't answer")
                 shown == null -> CenteredNote("Loading…")
                 else -> CompositionLocalProvider(LocalHeadedLists provides true) {
-                    ScrollableList(state = listState, fadingBar = true) {
-                        item(key = "name") { LabelNameCard(title, shown.imageId, coversHidden) { nameBottomPx = it } }
+                    ScrollableList(state = listState, fadingBar = true, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
+                        item(key = "name") {
+                            Column {
+                                ArtistNameCard(title, photo, inList = true) { nameBottomPx = it }
+                                KindLine("Label")
+                            }
+                        }
                         item(key = "play") {
-                            LabelPlayRow(
-                                followed = followed,
-                                onPlay = { play(shown.topTracks, title) },
-                                onFollow = { follow(!followed) },
-                            )
+                            Column {
+                                LabelPlayRow(
+                                    followed = followed,
+                                    onPlay = { play(shown.topTracks, title) },
+                                    onFollow = { follow(!followed) },
+                                    heightPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0,
+                                )
+                                Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
+                            }
                         }
                         if (shown.topTracks.isNotEmpty()) {
                             item(key = "top") {
@@ -281,15 +301,6 @@ class CatalogueLabelScreen(
                                 }
                             }
                         }
-                        val about = bioParagraphs(shown.bio)
-                        if (about.isNotEmpty()) {
-                            item(key = "about") {
-                                Column {
-                                    ShelfHeading("About", onSeeAll = null)
-                                    BioLine(about) { go { ArtistBioScreen(it, title, about, kind = "Label") } }
-                                }
-                            }
-                        }
                         if (shown.similar.isNotEmpty()) {
                             item(key = "artists") {
                                 Column {
@@ -320,10 +331,12 @@ class CatalogueLabelScreen(
                                 }
                             }
                         }
+                        item(key = "bio") { BioFoot(shown.bio) { bio -> go { ArtistBioScreen(it, title, bio, kind = "Label") } } }
                         item(key = "end") { Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX))) }
                     }
                 }
             }
+          }
         }
     }
 
@@ -348,48 +361,12 @@ class CatalogueLabelScreen(
     }
 }
 
-/** The label's picture, square and centred, its name under it and Label under that. [onBottom] reports where the name ends. */
-@Composable
-private fun LabelNameCard(name: String, imageId: String?, hidden: Boolean, onBottom: (Int) -> Unit) {
-    val sizePx = with(LocalDensity.current) { px(LABEL_ART_PX).roundToPx() }
-    val art = rememberArtworkLoad(imageId.takeIf { !hidden }, sizePx, ArtworkNeed.FOCUSED)
-    Column(
-        Modifier.fillMaxWidth().padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (!hidden && imageId != null && !(art.image == null && art.settled)) {
-            ArtworkTile(art.image, size = px(LABEL_ART_PX), corner = px(SHELF_CORNER_PX), fallback = LabelSymbol)
-            Spacer(Modifier.height(px(LABEL_ART_GAP_PX)))
-        }
-        AppText(
-            name,
-            pxSp(LightType.COPY_PX),
-            lineHeight = pxSp(LightType.COPY_LINE_PX),
-            role = TextRole.Copy,
-            align = TextAlign.Center,
-            exact = true,
-            modifier = Modifier.fillMaxWidth().onGloballyPositioned { onBottom(it.boundsInParent().bottom.toInt()) },
-        )
-        // As close as an artist's: their name card leaves a gap this one doesn't.
-        AppText(
-            "Label",
-            pxSp(LightType.DETAIL_PX),
-            lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-            role = TextRole.Detail,
-            dim = true,
-            align = TextAlign.Center,
-            modifier = Modifier.pulledUp(px(KIND_LINE_PULL_PX - NAME_CARD_GAP_PX)).fillMaxWidth(),
-        )
-        Spacer(Modifier.height(px(KIND_LINE_PULL_PX - NAME_CARD_GAP_PX)))
-    }
-}
-
 /** Share's place (empty for now), Play, and Follow: a person ticked while followed, with a plus while not. */
 @Composable
-private fun LabelPlayRow(followed: Boolean, onPlay: () -> Unit, onFollow: () -> Unit) {
+private fun LabelPlayRow(followed: Boolean, onPlay: () -> Unit, onFollow: () -> Unit, heightPx: Int = GLYPH_PLAY_ROW_PX) {
     Row(
         modifier = Modifier
-            .height(px(GLYPH_PLAY_ROW_PX))
+            .height(px(heightPx))
             .wrapContentWidth(Alignment.Start, unbounded = true)
             .offset(x = -px(LIST_EDGE_PX))
             .width(px(CANVAS_W_PX)),

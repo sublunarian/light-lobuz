@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
+import com.sublunar.amp.ui.components.BLEED_SPARE_PX
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
@@ -117,18 +119,21 @@ class CatalogueLibraryArtistScreen(
                         Column {
                             ArtistNameCard(name, photo, inList = true) { nameBottomPx = it }
                             KindLine(if (label) "Label" else "Artist")
+                            // Where the whole page's row of buttons is, as tall, so the lists start level with its.
+                            val rowPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0
                             if (label) {
-                                ArtistPageLink("Go to label page") { openCatalogueLabel(id, name) }
+                                ArtistPageLink("Go to label page", heightPx = rowPx) { openCatalogueLabel(id, name) }
                             } else {
-                                ArtistPageLink { openCatalogueArtist(id, name) }
+                                ArtistPageLink(heightPx = rowPx) { openCatalogueArtist(id, name) }
                             }
+                            Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
                         }
                     }
                     when {
                         shown == null && failed.value -> item(key = "note") { CenteredNote("Qobuz didn't answer") }
                         shown == null -> item(key = "note") { CenteredNote("Loading…") }
                     }
-                    if (tracks.isNotEmpty()) item(key = "tracks") { ShelfHeading("Added Tracks", onSeeAll = null) }
+                    if (tracks.isNotEmpty()) item(key = "tracks") { ShelfHeading("Added Tracks", first = true, onSeeAll = null) }
                     items(tracks, key = { "tr-${it.id}" }) { track ->
                         TrackRow(
                             title = track.title,
@@ -139,7 +144,7 @@ class CatalogueLibraryArtistScreen(
                         )
                     }
                     if (releases.isNotEmpty()) {
-                        item(key = "releases") { ShelfHeading("Added Releases", onSeeAll = null) }
+                        item(key = "releases") { ShelfHeading("Added Releases", first = tracks.isEmpty(), onSeeAll = null) }
                         catalogueGrid(releases, key = { it.id }) { album: Album, cell ->
                             ShelfTile(album.coverArtId, album.title, album.year?.toString().orEmpty(), cell, coversHidden, onLongClick = { holdRelease(album) }) {
                                 openAlbum(album.id, Parent.Here)
@@ -211,11 +216,11 @@ internal const val KIND_LINE_PULL_PX = 22
 
 /** "Go to artist page", as Qobuz's app words it: centred, a link and not a heading. */
 @Composable
-internal fun ArtistPageLink(text: String = "Go to artist page", onClick: () -> Unit) {
+internal fun ArtistPageLink(text: String = "Go to artist page", heightPx: Int = PAGE_LINK_PX, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(px(PAGE_LINK_PX))
+            .height(px(heightPx))
             .appClickable(onClick = onClick)
             .padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX)),
         contentAlignment = Alignment.Center,
