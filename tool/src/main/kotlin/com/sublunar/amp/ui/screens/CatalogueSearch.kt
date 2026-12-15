@@ -127,7 +127,7 @@ internal object CatalogueResults {
 }
 
 /** How long typing has to pause before the catalogue is asked: a request per keystroke would be wasted. */
-private const val TYPING_PAUSE_MS = 400L
+private const val TYPING_PAUSE_MS = 250L
 
 /** How near the end of the results the next page is asked for. */
 private const val PAGE_AHEAD = 8

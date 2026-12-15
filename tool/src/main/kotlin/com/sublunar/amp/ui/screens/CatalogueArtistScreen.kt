@@ -379,8 +379,12 @@ internal fun ShelfTile(
     round: Boolean = false,
     /** A hold: what can be done with it, as its row's. */
     onLongClick: (() -> Unit)? = null,
+    /** The lines centred under the picture, as an artist's or a label's. */
+    centered: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val align = if (centered) TextAlign.Center else TextAlign.Start
+    val width = if (centered) Modifier.fillMaxWidth() else Modifier
     Column(Modifier.fillMaxWidth().rowClickable(onClick = onClick, onLongClick = onLongClick)) {
         if (artless) {
             ArtlessCover(title, subtitle, cell)
@@ -394,6 +398,8 @@ internal fun ShelfTile(
             lineHeight = pxSp(ROW_TITLE_LINE_PX),
             role = TextRole.Fine,
             maxLines = 1,
+            align = align,
+            modifier = width,
         )
         if (subtitle.isNotEmpty()) {
             AppText(
@@ -403,6 +409,8 @@ internal fun ShelfTile(
                 role = TextRole.Detail,
                 dim = true,
                 maxLines = 1,
+                align = align,
+                modifier = width,
             )
         }
     }

@@ -574,6 +574,14 @@ class QobuzClient(
     // --- Catalogue ---------------------------------------------------------------
 
     override suspend fun searchCatalogue(query: String, filter: CatalogueFilter, offset: Int): CataloguePage {
+        if (offset == 0) {
+            val all = firstAnswer(query)
+            all.firstPageSize(filter)?.let { size ->
+                val (hits, total) = all.toHits(filter, userId)
+                Catalogue.keep(hits.mapNotNull { (it as? CatalogueHit.OfRelease)?.album })
+                return CataloguePage(hits, next = size.takeIf { filter != CatalogueFilter.TOP && it in 1 until total })
+            }
+        }
         val params = buildList {
             add("query" to query)
             searchType(filter)?.let { add("type" to it) }
@@ -585,6 +593,36 @@ class QobuzClient(
         // Top Results is one page; the rest page on, by Qobuz's count, whatever was left out of this one.
         val next = (offset + SEARCH_PAGE).takeIf { filter != CatalogueFilter.TOP && it < total }
         return CataloguePage(hits, next)
+    }
+
+    /**
+     * A query's first answer, every kind at once: Qobuz's search without a type
+     * holds a page of each, so another filter, or a query gone back to, shows
+     * without asking again. The last few kept.
+     */
+    private suspend fun firstAnswer(query: String): QobuzSearch {
+        synchronized(firstAnswers) { firstAnswers[query] }?.let { return it }
+        val all = serverJson.decodeFromString<QobuzSearch>(
+            api.get("catalog/search", listOf("query" to query, "offset" to "0", "limit" to "$SEARCH_PAGE")),
+        )
+        synchronized(firstAnswers) { firstAnswers[query] = all }
+        return all
+    }
+
+    private val firstAnswers = object : LinkedHashMap<String, QobuzSearch>(SEARCHES_KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, QobuzSearch>?) = size > SEARCHES_KEPT
+    }
+
+    /** How many of [filter]'s kind the first answer holds; null where it holds none to show, and the kind is asked for alone. */
+    private fun QobuzSearch.firstPageSize(filter: CatalogueFilter): Int? {
+        val page = when (filter) {
+            CatalogueFilter.TOP -> return mostPopular?.items?.size ?: 0
+            CatalogueFilter.ARTISTS -> artists
+            CatalogueFilter.RELEASES -> albums
+            CatalogueFilter.TRACKS -> tracks
+            CatalogueFilter.PLAYLISTS -> playlists
+        } ?: return null
+        return page.items.size.takeIf { it > 0 || page.total == 0 }
     }
 
     override suspend fun catalogueAlbum(id: String): Album? {
@@ -977,6 +1015,9 @@ class QobuzClient(
 
         private const val ALBUM_PAGE = 100
         private const val SEARCH_PAGE = 30
+
+        /** Queries whose first answer is kept, for going back to. */
+        private const val SEARCHES_KEPT = 8
         private const val RELEASES_PAGE = 100
         private const val LIST_PAGE = 500
         private const val PURCHASES = "purchase/getUserPurchases"

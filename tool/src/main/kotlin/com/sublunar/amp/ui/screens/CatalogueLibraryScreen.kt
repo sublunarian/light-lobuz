@@ -129,6 +129,7 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
                                     if (hit is CatalogueHit.OfArtist) photosHidden else coversHidden,
                                     round = person,
                                     onLongClick = holdOf(hit),
+                                    centered = person,
                                 ) { openTile(hit, tracks) }
                             }
                         } else {
@@ -212,6 +213,8 @@ class CatalogueLibraryScreen(sealed: SealedLightActivity, private val category: 
 private fun tileLine(hit: CatalogueHit): String = when (hit) {
     is CatalogueHit.OfTrack -> hit.track.artist
     is CatalogueHit.OfRelease -> hit.album.artist
+    is CatalogueHit.OfArtist -> "Artist"
+    is CatalogueHit.OfLabel -> "Label"
     else -> ""
 }
 

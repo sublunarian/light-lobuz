@@ -47,8 +47,6 @@ import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.ui.CANVAS_W_PX
 import com.sublunar.amp.ui.LightType
-import com.sublunar.amp.ui.LocalDimTextAlpha
-import com.sublunar.amp.ui.LocalGreyText
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -227,16 +225,10 @@ private fun HeartedSubtitle(text: String, type: RowType) {
     }
 }
 
-/** A liked song's filled heart, beside a line of [textPx] type, as grey or as faint as its words. */
+/** A liked song's filled heart, beside a line of [textPx] type: full white, brighter than its words. */
 @Composable
 private fun LikedHeart(textPx: Int) {
-    val grey = LocalGreyText.current
-    AppIcon(
-        HeartFilledSymbol,
-        size = px(textPx * 4 / 5),
-        tint = if (grey) LightThemeTokens.colors.contentSecondary else LightThemeTokens.colors.content,
-        modifier = if (grey) Modifier else Modifier.alpha(LocalDimTextAlpha.current),
-    )
+    AppIcon(HeartFilledSymbol, size = px(textPx * 4 / 5), tint = LightThemeTokens.colors.content)
 }
 
 @Composable
