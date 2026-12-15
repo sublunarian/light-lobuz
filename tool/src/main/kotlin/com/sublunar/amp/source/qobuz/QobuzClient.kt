@@ -33,6 +33,10 @@ import com.sublunar.amp.source.ServerHttp
 import com.sublunar.amp.source.serverJson
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -575,12 +579,12 @@ class QobuzClient(
 
     override suspend fun searchCatalogue(query: String, filter: CatalogueFilter, offset: Int): CataloguePage {
         if (offset == 0) {
-            val all = firstAnswer(query)
-            all.firstPageSize(filter)?.let { size ->
-                val (hits, total) = all.toHits(filter, userId)
-                Catalogue.keep(hits.mapNotNull { (it as? CatalogueHit.OfRelease)?.album })
-                return CataloguePage(hits, next = size.takeIf { filter != CatalogueFilter.TOP && it in 1 until total })
-            }
+            // A new query first: an older one's answer still coming would only slow this one's.
+            synchronized(allKindsAsked) { allKindsAsked.filter { (asked, answer) -> asked != query && !answer.isCompleted }.values.toList() }
+                .forEach { it.cancel() }
+            // Top Results are the answer of every kind; another filter's first page is in it, once asked.
+            if (filter == CatalogueFilter.TOP) return allKinds(query).await().firstPage(filter) ?: CataloguePage(emptyList(), null)
+            heldAllKinds(query)?.let { held -> held.firstPage(filter)?.let { return it } }
         }
         val params = buildList {
             add("query" to query)
@@ -592,25 +596,56 @@ class QobuzClient(
         Catalogue.keep(hits.mapNotNull { (it as? CatalogueHit.OfRelease)?.album })
         // Top Results is one page; the rest page on, by Qobuz's count, whatever was left out of this one.
         val next = (offset + SEARCH_PAGE).takeIf { filter != CatalogueFilter.TOP && it < total }
+        // Every kind asked for only now, this page shown first: another filter then shows at once.
+        if (offset == 0) allKinds(query)
         return CataloguePage(hits, next)
     }
 
     /**
-     * A query's first answer, every kind at once: Qobuz's search without a type
+     * A query's answer of every kind at once: Qobuz's search without a type
      * holds a page of each, so another filter, or a query gone back to, shows
-     * without asking again. The last few kept.
+     * without asking again. Asked once per query, whoever wants it first; the
+     * last few kept, a failed one forgotten.
      */
-    private suspend fun firstAnswer(query: String): QobuzSearch {
-        synchronized(firstAnswers) { firstAnswers[query] }?.let { return it }
-        val all = serverJson.decodeFromString<QobuzSearch>(
-            api.get("catalog/search", listOf("query" to query, "offset" to "0", "limit" to "$SEARCH_PAGE")),
-        )
-        synchronized(firstAnswers) { firstAnswers[query] = all }
-        return all
+    private fun allKinds(query: String): Deferred<QobuzSearch> = synchronized(allKindsAsked) {
+        allKindsAsked.getOrPut(query) {
+            searchScope.async {
+                serverJson.decodeFromString<QobuzSearch>(
+                    api.get("catalog/search", listOf("query" to query, "offset" to "0", "limit" to "$SEARCH_PAGE")),
+                )
+            }.also { asked ->
+                asked.invokeOnCompletion { failure ->
+                    if (failure != null) synchronized(allKindsAsked) { if (allKindsAsked[query] === asked) allKindsAsked.remove(query) }
+                }
+            }
+        }
     }
 
-    private val firstAnswers = object : LinkedHashMap<String, QobuzSearch>(SEARCHES_KEPT, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, QobuzSearch>?) = size > SEARCHES_KEPT
+    /** The answer of every kind already asked for [query], once it comes; null if none was, or it failed. */
+    private suspend fun heldAllKinds(query: String): QobuzSearch? {
+        val asked = synchronized(allKindsAsked) { allKindsAsked[query] } ?: return null
+        return try {
+            asked.await()
+        } catch (e: CancellationException) {
+            if (asked.isCancelled) null else throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private val allKindsAsked = object : LinkedHashMap<String, Deferred<QobuzSearch>>(SEARCHES_KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Deferred<QobuzSearch>>?) = size > SEARCHES_KEPT
+    }
+
+    /** Where those answers are asked: not the page's, so one left still comes, for the next. */
+    private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** [filter]'s first page out of an answer of every kind; null where it holds none of that kind to show. */
+    private fun QobuzSearch.firstPage(filter: CatalogueFilter): CataloguePage? {
+        val size = firstPageSize(filter) ?: return null
+        val (hits, total) = toHits(filter, userId)
+        Catalogue.keep(hits.mapNotNull { (it as? CatalogueHit.OfRelease)?.album })
+        return CataloguePage(hits, next = size.takeIf { filter != CatalogueFilter.TOP && it in 1 until total })
     }
 
     /** How many of [filter]'s kind the first answer holds; null where it holds none to show, and the kind is asked for alone. */
