@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1
+
+### Changed
+
+- Faster search: switching filters, or going back to a recent search, shows
+  results right away.
+- Artists and labels in grid view have their names centred, with Artist or
+  Label underneath.
+- Hearts on liked songs are white.
+
+### Fixed
+
+- A release you like shows as liked right away.
+
 ## 0.9.0
 
 ### Added
