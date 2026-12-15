@@ -60,8 +60,9 @@ class AlbumActionsScreen(
                     RatingRow(album.id, album.rating, isAlbum = true)
                 }
                 if (album != null && source.supportsLikes) {
-                    TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
-                        App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
+                    val liked = rememberAlbumLiked()(album)
+                    TextRow(title = if (liked) "Unlike Album" else "Like Album") {
+                        App.scope.launch { App.library.setAlbumLiked(album, !liked) }
                         goBack()
                     }
                 }
@@ -98,7 +99,8 @@ class AlbumAddScreen(
         val source by App.source.collectAsState()
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } ?: known }
-        val liked = album != null && App.library.favoriteRule.collectAsState().value.of(album)
+        val albumLiked = rememberAlbumLiked()
+        val liked = album != null && albumLiked(album)
 
         ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {

@@ -225,7 +225,7 @@ class AlbumDetailScreen(
                                         val source by App.source.collectAsState()
                                         val radioOn = source.supportsCatalogue && source.supportsRadio
                                         GlyphPlayRow(
-                                            liked = App.library.favoriteRule.collectAsState().value.of(card),
+                                            liked = rememberAlbumLiked()(card),
                                             onAdd = { go { AlbumAddScreen(it, card.id, list, whole.orEmpty(), known = card) } },
                                             onPlay = { playWhole(list) },
                                             onShuffle = if (radioOn) null else ({ playWhole(shuffled(list)) }),

@@ -955,20 +955,33 @@ class LibraryRepository(
     suspend fun setAlbumLiked(album: Album, liked: Boolean) {
         val pinned = dao
         activePhoneLibrary()?.let { phone ->
-            return likeOnPhone(phone, { it.setAlbum(album, liked) }) { pinned.setAlbumLiked(album.id, liked) }
+            return likeOnPhone(phone, { it.setAlbum(album, liked) }) {
+                pinned.setAlbumLiked(album.id, liked)
+                _albumLikes.update { it + (album.id to liked) }
+            }
         }
         val client = reachableClient()
         pinned.setAlbumLiked(album.id, liked)
+        _albumLikes.update { it + (album.id to liked) }
         wroteHere()
         val source = settings.activeSource.first()?.id
         mirror(
             PendingAction(likeKind(LikeTarget.ALBUM, liked), album.id, sourceId = source), client, say = true,
             undo = {
                 pinned.setAlbumLiked(album.id, !liked)
+                _albumLikes.update { it + (album.id to !liked) }
                 wroteHere()
             },
         )
     }
+
+    private val _albumLikes = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /**
+     * Albums liked or unliked here since the app started, by id, as [songLikes]:
+     * a catalogue's album the library hasn't got has no row to hold its like.
+     */
+    val albumLikes: StateFlow<Map<String, Boolean>> get() = _albumLikes
 
     /**
      * Rate a song or album, 0 to clear: applied locally at once and queued when

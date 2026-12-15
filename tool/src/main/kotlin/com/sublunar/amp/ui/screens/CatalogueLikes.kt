@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.sublunar.amp.App
+import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.Track
 
 /**
@@ -21,4 +22,12 @@ fun rememberSongLiked(): (Track) -> Boolean {
     return remember(catalogue, liked, likes) {
         { track -> catalogue && (likes[track.id] ?: (track.id in liked || track.liked)) }
     }
+}
+
+/** Whether an album is liked: as liked here since it was read, else as the library or its page holds it. */
+@Composable
+fun rememberAlbumLiked(): (Album) -> Boolean {
+    val likes by App.library.albumLikes.collectAsState()
+    val rule by App.library.favoriteRule.collectAsState()
+    return remember(likes, rule) { { album -> likes[album.id] ?: rule.of(album) } }
 }
