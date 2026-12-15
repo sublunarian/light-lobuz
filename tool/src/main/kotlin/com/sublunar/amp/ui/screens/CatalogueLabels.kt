@@ -136,7 +136,7 @@ class CatalogueLabelsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                     IndexedList(anchor = LABELS_ANCHOR, letters = letters, headerCount = 0, reversed = sort.reversed) {
                         if (grid) {
                             catalogueGrid(labels, key = { it.id }) { label, cell ->
-                                ShelfTile(label.imageId, label.name, "", cell, photosHidden, round = true) { open(label) }
+                                ShelfTile(label.imageId, label.name, "Label", cell, photosHidden, round = true, centered = true) { open(label) }
                             }
                         } else {
                             items(labels, key = { it.id }) { label ->
