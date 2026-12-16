@@ -12,6 +12,7 @@ only and is not in Light's Tool Library.
   <img src="docs/screenshots/lobuz-release.png" width="24%" alt="A release's page">
   <img src="docs/screenshots/lobuz-search.png" width="24%" alt="Searching Qobuz">
 </p>
+<p align="center"><sub>Artwork is optional and can be turned off in Settings → Artwork.</sub></p>
 
 ## Disclaimer
 
