@@ -4,7 +4,6 @@ import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.data.workTitles
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -378,32 +377,20 @@ class AlbumDetailScreen(
         }
     }
 
-    /** "Nils Frahm • 2020" on one line: a long credit is cut short, never the year. */
+    /** The artist, wrapping to a second line where it must, and the year straight under it. */
     @Composable
     private fun CreditLine(album: Album) {
-        Row {
-            AppText(
-                album.artist,
-                pxSp(CARD_SUB_PX),
-                lineHeight = pxSp(CARD_SUB_LINE_PX),
-                role = TextRole.Detail,
-                dim = true,
-                maxLines = 1,
-                exact = true,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            album.year?.let {
-                AppText(
-                    " • $it",
-                    pxSp(CARD_SUB_PX),
-                    lineHeight = pxSp(CARD_SUB_LINE_PX),
-                    role = TextRole.Detail,
-                    dim = true,
-                    maxLines = 1,
-                    exact = true,
-                )
-            }
-        }
+        AppText(
+            album.artist,
+            pxSp(CARD_SUB_PX),
+            lineHeight = pxSp(CARD_SUB_LINE_PX),
+            role = TextRole.Detail,
+            dim = true,
+            align = TextAlign.Center,
+            maxLines = CARD_ARTIST_LINES,
+            exact = true,
+        )
+        CardYear(album, 0)
     }
 
     @Composable
@@ -494,9 +481,9 @@ private const val GLYPHS_TO_TRACKS_PX = 31
 
 /**
  * An album's cover, as large as an artist's photo and like it from the top of the
- * screen, behind the header, with its text and actions under it, all as an
- * artist's: with a one-line title the actions sit where an artist's, a label's
- * and a playlist's do, Play in one place on every page.
+ * screen, behind the header, with its text and actions under it, as an
+ * artist's: its title at a name's size, then the artist and the year as
+ * "Artist" is, a line each, so the actions sit a line lower than an artist's.
  */
 private const val COVER_PX = 400
 private const val COVER_GLYPH_ROW_PX = GLYPH_PLAY_ROW_PX + BLEED_SPARE_PX
@@ -507,6 +494,7 @@ private const val COVER_GLYPH_ROW_PX = GLYPH_PLAY_ROW_PX + BLEED_SPARE_PX
  * Without one, neither is cut off.
  */
 private const val CARD_TITLE_LINES = 3
+private const val CARD_ARTIST_LINES = 2
 
 /** Under the title, as under an artist's name: see ArtistNameCard. */
 private const val CARD_TITLE_GAP_PX = 16
