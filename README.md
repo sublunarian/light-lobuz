@@ -6,6 +6,13 @@ purchases, and the whole Qobuz catalogue.
 It is built on [Amp](https://github.com/sublunarian/light-amp), is side-load
 only and is not in Light's Tool Library.
 
+<p align="center">
+  <img src="docs/screenshots/lobuz-search.png" width="24%" alt="Searching Qobuz">
+  <img src="docs/screenshots/lobuz-artist.png" width="24%" alt="An artist's page">
+  <img src="docs/screenshots/lobuz-release.png" width="24%" alt="A release's page">
+  <img src="docs/screenshots/lobuz-now-playing.png" width="24%" alt="Now playing">
+</p>
+
 ## Disclaimer
 
 Lobuz is unofficial. It is not made, endorsed or supported by Qobuz or by
