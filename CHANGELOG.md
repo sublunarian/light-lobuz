@@ -7,6 +7,7 @@
 - Play Next and Add to Queue in the + on artist, label, release and playlist
   pages.
 - Sort playlists by Custom Order, Recently Added, Release, Artist or Label.
+- Release pages end with the label that released it.
 
 ### Changed
 
@@ -15,9 +16,13 @@
   release titles.
 - Follow on label pages is now in the +, with Add to Playlist.
 - The search term stays in place after searching.
+- Following a label or playlist shows right away.
 
 ### Fixed
 
+- Liking the song that's playing shows right away.
+- Holding a song on a release page or in the queue no longer says Track not
+  found.
 - Lobuz no longer leaves empty folders in Light's Tool Manager.
 
 ## 0.9.1
