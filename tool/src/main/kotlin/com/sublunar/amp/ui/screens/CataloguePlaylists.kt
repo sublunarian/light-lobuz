@@ -190,7 +190,8 @@ internal fun SimpleLightScreen<*>.CataloguePlaylistButtons(
             onShuffle = { play(shuffled(tracks)) },
             heightPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0,
         )
-        Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
+        // Half an artist's page's gap: the tracks start straight after, with no heading.
+        Spacer(Modifier.height(px(PLAY_ROW_GAP_PX / 2)))
     }
 }
 

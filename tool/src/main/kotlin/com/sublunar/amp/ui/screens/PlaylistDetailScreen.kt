@@ -336,7 +336,7 @@ class PlaylistDetailScreen(
                         // A catalogue's: its card, then +, Play and Shuffle, as its records have.
                         if (App.source.collectAsState().value.supportsCatalogue) {
                             Column {
-                                CataloguePlaylistCard(playlistId, playlistName) { cardTitleBottomPx = it }
+                                CataloguePlaylistCard(playlistId, playlistName, list.map { it.track }) { cardTitleBottomPx = it }
                                 CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play, bleeds)
                             }
                         } else {
