@@ -3,8 +3,7 @@
 An unofficial Light Phone III tool for Qobuz: your favorites, playlists and
 purchases, and the whole Qobuz catalogue.
 
-It is built on [Amp](https://github.com/sublunarian/light-amp), is side-load
-only and is not in Light's Tool Library.
+Built on [Amp](https://github.com/sublunarian/light-amp).
 
 <p align="center">
   <img src="docs/screenshots/lobuz-now-playing.png" width="24%" alt="Now playing">
@@ -36,9 +35,6 @@ Qobuz is a trademark of its owner.
 
 Full tracks need a Qobuz subscription. Without one, only 30-second previews play.
 
-Hold a song, release or playlist for its options. Settings is the gear at the
-top of the Library page.
-
 ## Installing
 
 Lobuz isn't in Light's Tool Library. Install it from a computer with Light's
@@ -52,8 +48,8 @@ On the computer:
 
 On the phone:
 
-3. Go to Settings → Developer and set External Tools to all tools. Without
-   this, Lobuz won't show up, because Light hasn't signed it.
+3. Go to Settings → Developer and set External Tools to all tools, or Lobuz
+   won't show up.
 4. In the same menu, open Tool Manager and plug the phone into the computer.
 
 On the computer:
@@ -63,8 +59,8 @@ On the computer:
 
 On the phone:
 
-7. Once the upload finishes, press Disconnect in the Tool Manager. Lobuz then
-   appears in your tools. Open it and sign in to Qobuz.
+7. When the upload finishes, press Disconnect. Open Lobuz from your tools and
+   sign in to Qobuz.
 
 To update, upload the new APK the same way, then disconnect. Don't uninstall
 first: that deletes your sign-in and settings.
