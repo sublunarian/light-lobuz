@@ -188,10 +188,9 @@ internal fun SimpleLightScreen<*>.CataloguePlaylistButtons(
             onAdd = { go { CataloguePlaylistAddScreen(it, playlistId, name, tracks) } },
             onPlay = { play(tracks) },
             onShuffle = { play(shuffled(tracks)) },
+            // The tracks straight after, with no heading to keep apart: the row's own room is the gap.
             heightPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0,
         )
-        // Half an artist's page's gap: the tracks start straight after, with no heading.
-        Spacer(Modifier.height(px(PLAY_ROW_GAP_PX / 2)))
     }
 }
 

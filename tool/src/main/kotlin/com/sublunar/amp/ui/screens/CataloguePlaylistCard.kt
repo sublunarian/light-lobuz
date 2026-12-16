@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Catalogue
-import com.sublunar.amp.data.Track
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AppText
@@ -32,13 +31,12 @@ import com.sublunar.amp.ui.pxSp
 /**
  * A catalogue playlist's card at the top of its page, as an artist's: its
  * picture, square where theirs is round, rising behind the header; its name;
- * who made it ("Playlist by Qobuz") close under that, as "Artist" is; and
- * how many tracks, and how long ("12 tracks • 1h 2m 3s").
+ * and who made it ("Playlist by Qobuz") close under that, as "Artist" is.
  * Words alone with artwork off. [onTitleBottom], where the name ends, for the
  * header to take the name once it has scrolled under it.
  */
 @Composable
-internal fun CataloguePlaylistCard(playlistId: String, name: String, tracks: List<Track>, onTitleBottom: (Int) -> Unit) {
+internal fun CataloguePlaylistCard(playlistId: String, name: String, onTitleBottom: (Int) -> Unit) {
     val held = Catalogue.playlists.collectAsState().value[playlistId]
     val listed = App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }
     val artworkHidden by App.hideAlbumPageArtwork.collectAsState()
@@ -65,35 +63,15 @@ internal fun CataloguePlaylistCard(playlistId: String, name: String, tracks: Lis
                 modifier = Modifier.fillMaxWidth().onGloballyPositioned { onTitleBottom(it.boundsInParent().bottom.toInt()) },
             )
         }
-        // Two lines where an artist's page has one, each as "Artist" is: the second straight under the first.
-        CenteredLine(
-            held?.owner?.let { "Playlist by $it" } ?: "Playlist",
-            dim = true,
-            size = LightType.DETAIL_PX,
-            line = LightType.DETAIL_LINE_PX,
-            role = TextRole.Detail,
-            modifier = Modifier.pulledUp(px(KIND_LINE_PULL_PX)),
-        )
-        if (tracks.isNotEmpty()) {
-            CenteredLine(tracksLine(tracks), dim = true, size = LightType.DETAIL_PX, line = LightType.DETAIL_LINE_PX, role = TextRole.Detail)
-        }
-        Spacer(Modifier.height(px(KIND_LINE_PULL_PX)))
+        KindLine(held?.owner?.let { "Playlist by $it" } ?: "Playlist")
     }
-}
-
-/** "12 tracks • 1h 2m 3s": the hours only where there are some. */
-internal fun tracksLine(tracks: List<Track>): String {
-    val count = if (tracks.size == 1) "1 track" else "${tracks.size} tracks"
-    val seconds = tracks.sumOf { it.durationMs } / 1000
-    val (h, m, s) = Triple(seconds / 3600, seconds % 3600 / 60, seconds % 60)
-    return "$count • " + if (h > 0) "${h}h ${m}m ${s}s" else "${m}m ${s}s"
 }
 
 /** Under the name, as under an artist's: see ArtistNameCard. */
 private const val PLAYLIST_NAME_GAP_PX = 16
 
 /**
- * Picture to name: a record's gap, not an artist's three-rows' worth, so with
- * the second line the page still ends halfway down its second track.
+ * Picture to name: a record's gap, not an artist's three-rows' worth, so the
+ * page ends with its second track, whole. Measured on the phone.
  */
 private const val PLAYLIST_COVER_GAP_PX = 32
