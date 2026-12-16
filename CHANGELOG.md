@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.2
+
+### Added
+
+- Play Next and Add to Queue in the + on artist, label, release and playlist
+  pages.
+- Sort playlists by Custom Order, Recently Added, Release, Artist or Label.
+
+### Changed
+
+- Playlist pages show the playlist's artwork and who made it.
+- Release, artist, label and playlist pages share one look, with larger
+  release titles.
+- Follow on label pages is now in the +, with Add to Playlist.
+- The search term stays in place after searching.
+
+### Fixed
+
+- Lobuz no longer leaves empty folders in Light's Tool Manager.
+
 ## 0.9.1
 
 ### Changed
