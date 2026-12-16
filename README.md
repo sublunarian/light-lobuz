@@ -1,9 +1,7 @@
 # Lobuz
 
-An unofficial Light Phone III tool for Qobuz: your favorites, playlists and
-purchases, and the whole Qobuz catalogue.
-
-Built on [Amp](https://github.com/sublunarian/light-amp).
+An unofficial Light Phone III tool for Qobuz, built on
+[Amp](https://github.com/sublunarian/light-amp).
 
 <p align="center">
   <img src="docs/screenshots/lobuz-now-playing.png" width="24%" alt="Now playing">
