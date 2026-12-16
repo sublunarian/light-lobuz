@@ -13,14 +13,9 @@ An unofficial Qobuz player for the Light Phone III, built on
 
 ## Disclaimer
 
-Lobuz is unofficial. It is not made, endorsed or supported by Qobuz or by
-Light. This application uses the Qobuz API but is not certified by Qobuz.
-
-Lobuz is provided as is, with no warranty of any kind. It may
-have bugs and may stop working at any time. By installing or using it, you
-accept all risk and all responsibility for its use.
-
-Qobuz is a trademark of its owner.
+Lobuz is not made, endorsed or supported by Qobuz or Light. It uses the Qobuz
+API but is not certified by Qobuz. It is provided as is and may stop working at
+any time.
 
 ## Features
 
