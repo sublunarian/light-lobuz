@@ -1,8 +1,8 @@
 package com.sublunar.amp.ui.screens
 
-import com.sublunar.amp.ui.SDK_GREY
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.data.workTitles
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +45,7 @@ import com.sublunar.amp.ui.components.headerTakesOverPx
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
 import com.sublunar.amp.ui.components.NumberedRow
 import com.sublunar.amp.ui.components.GlyphPlayRow
+import com.sublunar.amp.ui.components.BLEED_SPARE_PX
 import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
@@ -294,8 +295,8 @@ class AlbumDetailScreen(
                                     albumTotals(album, list, of = whole.orEmpty().size),
                                     pxSp(CARD_SUB_PX),
                                     lineHeight = pxSp(CARD_SUB_LINE_PX),
-                                    // The SDK's grey, as the card's artist and year at the page's top.
-                                    color = SDK_GREY,
+                                    // Dim, as the card's artist and year at the page's top.
+                                    dim = true,
                                     maxLines = 1,
                                     exact = true,
                                     modifier = Modifier.padding(
@@ -376,19 +377,21 @@ class AlbumDetailScreen(
                 maxLines = CARD_TITLE_LINES,
                 onTitleBottom = onTitleBottom,
             ) { titleLines = it }
-            Spacer(Modifier.height(px(CARD_LINE_GAP_PX)))
-            ArtistLink(onArtist) {
-                AppText(
-                    album.artist,
-                    pxSp(CARD_SUB_PX),
-                    lineHeight = pxSp(CARD_SUB_LINE_PX),
-                    role = TextRole.Copy,
-                    color = SDK_GREY,
-                    align = TextAlign.Center,
-                    maxLines = if (titleLines >= CARD_TITLE_LINES) 1 else CARD_ARTIST_LINES,
-                    exact = true,
-                )
-                CardYear(album, CARD_LINE_GAP_PX)
+            // Close under the title and line on line, as "Artist" is under an artist's name.
+            Box(Modifier.pulledUp(px(CARD_SUB_PULL_PX))) {
+                ArtistLink(onArtist) {
+                    AppText(
+                        album.artist,
+                        pxSp(CARD_SUB_PX),
+                        lineHeight = pxSp(CARD_SUB_LINE_PX),
+                        role = TextRole.Detail,
+                        dim = true,
+                        align = TextAlign.Center,
+                        maxLines = if (titleLines >= CARD_TITLE_LINES) 1 else CARD_ARTIST_LINES,
+                        exact = true,
+                    )
+                    CardYear(album, 0)
+                }
             }
         }
     }
@@ -401,7 +404,8 @@ class AlbumDetailScreen(
             year.toString(),
             pxSp(CARD_SUB_PX),
             lineHeight = pxSp(CARD_SUB_LINE_PX),
-            color = SDK_GREY,
+            role = TextRole.Detail,
+            dim = true,
             align = TextAlign.Center,
             maxLines = 1,
             exact = true,
@@ -430,7 +434,7 @@ class AlbumDetailScreen(
                     pxSp(LightType.FINE_PX),
                     lineHeight = pxSp(LightType.FINE_LINE_PX),
                     role = TextRole.Fine,
-                    color = SDK_GREY,
+                    dim = true,
                     align = TextAlign.Center,
                     exact = true,
                 )
@@ -480,16 +484,14 @@ private const val GLYPHS_TO_TRACKS_PX = 31
 
 /**
  * An album's cover, as large as an artist's photo and like it from the top of the
- * screen, behind the header, with its text and actions under it. The actions are
- * about as far from what is above and below them as an artist's, 94px. With a
- * one-line title and artist one track shows whole under them and then 86px of the
- * next one's row, a sign there is more: its title's tails end at 79, and its
- * length starts at 92, so neither is cut through.
+ * screen, behind the header, with its text and actions under it. With a one-line
+ * title, artist and year, the actions sit where an artist's, a label's and a
+ * playlist's do, the same row: Play in one place on every page.
  */
 private const val COVER_PX = 400
 private const val COVER_TO_TEXT_PX = 32
-private const val COVER_TEXT_TO_GLYPHS_PX = 23
-private const val COVER_GLYPH_ROW_PX = 202
+private const val COVER_TEXT_TO_GLYPHS_PX = 7
+private const val COVER_GLYPH_ROW_PX = GLYPH_PLAY_ROW_PX + BLEED_SPARE_PX
 
 /**
  * Under a cover, the title wraps this far and the credit this far before each
@@ -499,14 +501,13 @@ private const val COVER_GLYPH_ROW_PX = 202
 private const val CARD_TITLE_LINES = 3
 private const val CARD_ARTIST_LINES = 2
 
-/** The card's credit and year: the SDK's detail size on its natural line. */
+/** The card's credit and year: the SDK's detail size and line, as "Artist" under an artist's name. */
 private const val CARD_SUB_PX = LightType.DETAIL_PX
-private const val CARD_SUB_LINE_PX = 50
+private const val CARD_SUB_LINE_PX = LightType.DETAIL_LINE_PX
 
-/**
- * The same air between title, credit and year: the leading of the title's own
- * SDK type (its line less its size), fine's under a cover and copy's without one.
- */
-private const val CARD_LINE_GAP_PX = LightType.FINE_LINE_PX - LightType.FINE_PX
+/** Under a cover, how far the credit tucks up under the title: as near as "Artist" to a name. */
+private const val CARD_SUB_PULL_PX = 6
+
+/** Without a cover, the same air between title, credit and year: the leading of copy, the title's type. */
 private const val TEXT_CARD_LINE_GAP_PX = LightType.COPY_LINE_PX - LightType.COPY_PX
 

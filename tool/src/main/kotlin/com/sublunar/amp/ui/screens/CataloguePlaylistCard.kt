@@ -22,6 +22,7 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtworkTile
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
+import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.TextRole
 import com.sublunar.amp.ui.components.rememberArtworkLoad
@@ -51,7 +52,7 @@ internal fun CataloguePlaylistCard(playlistId: String, name: String, onTitleBott
         ) {
             if (!artworkHidden) {
                 ArtworkTile(cover.image, size = px(ARTIST_PHOTO_PX), fallback = AppIcons.QueueMusic)
-                Spacer(Modifier.height(px(PLAYLIST_COVER_GAP_PX)))
+                Spacer(Modifier.height(px(3 * ROW_H_PX - ARTIST_PHOTO_PX)))
             }
             AppText(
                 listed?.name ?: name,
@@ -69,9 +70,3 @@ internal fun CataloguePlaylistCard(playlistId: String, name: String, onTitleBott
 
 /** Under the name, as under an artist's: see ArtistNameCard. */
 private const val PLAYLIST_NAME_GAP_PX = 16
-
-/**
- * Picture to name: a record's gap, not an artist's three-rows' worth, so the
- * page ends with its second track, whole. Measured on the phone.
- */
-private const val PLAYLIST_COVER_GAP_PX = 32
