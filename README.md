@@ -41,8 +41,8 @@ top of the Library page.
 
 ## Installing
 
-Lobuz isn't in Light's Tool Library. You install it with Light's Tool Manager,
-using a computer and a USB cable.
+Lobuz isn't in Light's Tool Library. Install it from a computer with Light's
+Tool Manager over USB.
 
 On the computer:
 
