@@ -56,11 +56,13 @@ On the computer:
 5. Open the address the phone shows in a browser and enter its pairing code.
 6. Choose Developer → Upload Tools and drop the APK onto the page.
 
-Lobuz appears in your tools on the phone shortly after. Open it and sign in to
-Qobuz.
+On the phone:
 
-To update, upload the new APK the same way. Don't uninstall first: that deletes
-your downloads, sign-in and settings.
+7. Once the upload finishes, press Disconnect in the Tool Manager. Lobuz then
+   appears in your tools. Open it and sign in to Qobuz.
+
+To update, upload the new APK the same way, then disconnect. Don't uninstall
+first: that deletes your downloads, sign-in and settings.
 
 To uninstall, open the Tool Manager, choose Developer → Uninstall Tools and
 enter `com.sublunar.lobuz`.
