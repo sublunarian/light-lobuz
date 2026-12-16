@@ -7,6 +7,8 @@ import com.sublunar.amp.ui.components.listPadding
 import com.sublunar.amp.data.shuffled
 import com.thelightphone.sdk.SimpleLightScreen
 import com.sublunar.amp.ui.components.GlyphPlayRow
+import com.sublunar.amp.ui.components.BLEED_SPARE_PX
+import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -176,6 +178,8 @@ internal fun SimpleLightScreen<*>.CataloguePlaylistButtons(
     name: String,
     tracks: List<Track>,
     play: (List<Track>) -> Unit,
+    /** Whether the page rises behind the header: a row's spare height then, as an artist's page has. */
+    bleeds: Boolean = false,
 ) {
     val followed = App.playlists.allPlaylists.collectAsState().value.any { it.id == playlistId && it.readOnly }
     Column {
@@ -184,6 +188,7 @@ internal fun SimpleLightScreen<*>.CataloguePlaylistButtons(
             onAdd = { go { CataloguePlaylistAddScreen(it, playlistId, name, tracks) } },
             onPlay = { play(tracks) },
             onShuffle = { play(shuffled(tracks)) },
+            heightPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0,
         )
         Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
     }

@@ -3,6 +3,9 @@ package com.sublunar.amp.ui.screens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import com.sublunar.amp.ui.components.HEADER_BAR_PX
+import com.sublunar.amp.ui.components.HeaderOverPage
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +92,7 @@ class PlaylistDetailScreen(
 
     // Lobuz: whether a catalogue's card has scrolled its name under the header, and where that name ends.
     private val cardTitleGone = mutableStateOf(false)
-    private var cardTitleBottomPx = 0
+    private var cardTitleBottomPx = Int.MAX_VALUE
 
     // Edits are written one at a time in the order made (see [edit]). lastEdit is
     // the tail of that line. editEpoch moves on when a write fails, which tells the
@@ -190,51 +193,65 @@ class PlaylistDetailScreen(
                 },
             )
         }
+        // Lobuz: a catalogue's page as an artist's: its card's picture behind a clear header.
+        val overPage = catalogueCard && !selection.active
+        val bleeds = overPage && !App.hideAlbumPageArtwork.collectAsState().value
+        val header = @Composable {
+            if (selection.active) {
+                SelectionHeader(selection)
+            } else {
+                AppHeader(
+                    onBack = { goBack() },
+                    title = liveName,
+                    // Lobuz: a catalogue's card holds the name until it scrolls under here.
+                    titleShown = !catalogueCard || cardTitleGone.value,
+                    // More, as every library page has, with the playlist's own rows at its top.
+                    rightAction = HeaderAction(AppIcons.Sort) {
+                        go {
+                            MoreScreen(
+                                it,
+                                LibraryPage.PLAYLIST,
+                                liveName,
+                                playlistSortKey = sortKey,
+                                playlistId = playlistId,
+                                onEdit = if (readOnly()) null else ({ startEditing(selection) }),
+                                // The page goes with the playlist it was showing.
+                                onDeleted = { goBack() },
+                            )
+                        }
+                    },
+                    fitTitle = true,
+                )
+            }
+        }
+        val body: @Composable ColumnScope.() -> Unit = {
+            when (val list = entries.value) {
+                null -> CenteredNote("Loading…")
+                else -> {
+                    val shown = remember(list, sort, reversed, albums) {
+                        sortedEntries(list.filter { it.shown }, sort, reversed, albums)
+                    }
+                    // A drag means a new position only in the playlist's own order, forwards.
+                    val reorderable = sort == PlaylistTrackSort.PLAYLIST_ORDER && !reversed
+                    when {
+                        shown.isNotEmpty() -> TrackList(shown, selection, reorderable, catalogueCard, bleeds)
+                        // Neither the server's copy nor one held: not known to be empty.
+                        list.isEmpty() && !wholeList.value && !offline.value -> CenteredNote("Couldn't load")
+                        list.isEmpty() -> EmptyState("Empty playlist\n\nHold a song or album and choose Add to Playlist")
+                        offline.value -> CenteredNote("Empty playlist")
+                        else -> CenteredNote("No songs in this library")
+                    }
+                }
+            }
+        }
         LibrarySubPage(bar = selectionBar.takeIf { selection.active }) {
             Box(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize()) {
-                    if (selection.active) {
-                        SelectionHeader(selection)
-                    } else {
-                        AppHeader(
-                            onBack = { goBack() },
-                            // Lobuz: a catalogue's card holds the name until it scrolls under here.
-                            title = if (catalogueCard && !cardTitleGone.value) "" else liveName,
-                            // More, as every library page has, with the playlist's own rows at its top.
-                            rightAction = HeaderAction(AppIcons.Sort) {
-                                go {
-                                    MoreScreen(
-                                        it,
-                                        LibraryPage.PLAYLIST,
-                                        liveName,
-                                        playlistSortKey = sortKey,
-                                        playlistId = playlistId,
-                                        onEdit = if (readOnly()) null else ({ startEditing(selection) }),
-                                        // The page goes with the playlist it was showing.
-                                        onDeleted = { goBack() },
-                                    )
-                                }
-                            },
-                            fitTitle = true,
-                        )
-                    }
-                    when (val list = entries.value) {
-                        null -> CenteredNote("Loading…")
-                        else -> {
-                            val shown = remember(list, sort, reversed, albums) {
-                                sortedEntries(list.filter { it.shown }, sort, reversed, albums)
-                            }
-                            // A drag means a new position only in the playlist's own order, forwards.
-                            val reorderable = sort == PlaylistTrackSort.PLAYLIST_ORDER && !reversed
-                            when {
-                                shown.isNotEmpty() -> TrackList(shown, selection, reorderable)
-                                // Neither the server's copy nor one held: not known to be empty.
-                                list.isEmpty() && !wholeList.value && !offline.value -> CenteredNote("Couldn't load")
-                                list.isEmpty() -> EmptyState("Empty playlist\n\nHold a song or album and choose Add to Playlist")
-                                offline.value -> CenteredNote("Empty playlist")
-                                else -> CenteredNote("No songs in this library")
-                            }
-                        }
+                if (overPage) {
+                    HeaderOverPage(bleeds = bleeds, solid = cardTitleGone.value, header = header, content = body)
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        header()
+                        body()
                     }
                 }
                 if (saveFailed.value) NoticePill("Couldn't save")
@@ -267,6 +284,10 @@ class PlaylistDetailScreen(
         selection: SelectionState,
         /** In the playlist's own order, where a drag means a new position; sorted otherwise. */
         reorderable: Boolean,
+        /** Lobuz: a catalogue's, with its card, and the bar fading as a record's. */
+        catalogue: Boolean = false,
+        /** Lobuz: the list rising behind the header, from the top of the screen. */
+        bleeds: Boolean = false,
     ) {
         val editing = selection.active
         val drag = rememberDragReorderState<String>()
@@ -279,10 +300,14 @@ class PlaylistDetailScreen(
         val dropTarget = drag.dropTarget(orderedKeys, rowPx)
 
         drag.AutoScroll(listState, rowPx)
-        LaunchedEffect(listState, editing) {
+        val headerPx = with(LocalDensity.current) { px(HEADER_BAR_PX).roundToPx() }
+        LaunchedEffect(listState, editing, bleeds) {
             if (editing) return@LaunchedEffect
-            snapshotFlow { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > cardTitleBottomPx }
-                .collect { cardTitleGone.value = it }
+            // Where the card's name meets the header's foot, as on an artist's page: see headerTakesOverPx.
+            snapshotFlow {
+                listState.firstVisibleItemIndex > 0 ||
+                    listState.firstVisibleItemScrollOffset >= cardTitleBottomPx - if (bleeds) headerPx else 0
+            }.collect { cardTitleGone.value = it }
         }
 
         Box(
@@ -300,7 +325,7 @@ class PlaylistDetailScreen(
                     onDrop = { movingIndices, insertAt -> reorderGroup(movingIndices, insertAt) },
                 ),
         ) {
-            ScrollableList(state = listState) {
+            ScrollableList(state = listState, fadingBar = catalogue, barTopPx = if (bleeds) HEADER_BAR_PX else 0) {
                 if (!editing) {
                     item {
                         val play = { tracks: List<Track> ->
@@ -312,7 +337,7 @@ class PlaylistDetailScreen(
                         if (App.source.collectAsState().value.supportsCatalogue) {
                             Column {
                                 CataloguePlaylistCard(playlistId, playlistName) { cardTitleBottomPx = it }
-                                CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play)
+                                CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play, bleeds)
                             }
                         } else {
                             ShuffleRow { play(shuffled(list.map { it.track })) }
