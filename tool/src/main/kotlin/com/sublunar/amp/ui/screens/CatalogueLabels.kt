@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.ROW_ART_PX
+import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.LabelSymbol
 import androidx.compose.runtime.produceState
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
@@ -419,16 +421,23 @@ internal fun SimpleLightScreen<*>.ReleasedBy(albumId: String) {
         value = value ?: runCatching { catalogue.labelPicture(label.id) }.getOrNull()
     }
     Column {
+        // As far from the totals as a label page's Releases is from the songs above it.
+        Spacer(Modifier.height(px(RELEASED_BY_GAP_PX)))
         ShelfHeading("Released by", first = true, onSeeAll = null)
+        // Its picture as close under the heading as a shelf's covers are: up by the row's own margin.
         TrackRow(
             title = label.name,
             subtitle = "Label",
             coverArtId = picture,
             fallback = LabelSymbol,
             round = true,
+            modifier = Modifier.pulledUp(px((ROW_H_PX - ROW_ART_PX) / 2)),
             onClick = { openCatalogueLabel(label.id, label.name) },
         )
         Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX)))
     }
 }
+
+/** Over Released by, beside the totals' own space under them. Measured on the phone. */
+private const val RELEASED_BY_GAP_PX = 28
 
