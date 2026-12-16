@@ -39,17 +39,25 @@ of the Library page.
 Lobuz isn't in Light's Tool Library. You install it with Light's Tool Manager,
 using a computer and a USB cable.
 
+On the computer:
+
 1. On [dashboard.thelightphone.com](https://dashboard.thelightphone.com), go to
    Phone, choose your Light Phone, then Settings, and turn on Developer Mode.
-2. On the phone, go to Settings → Developer and set External Tools to all
-   tools. Without this, Lobuz won't show up, because Light hasn't signed it.
-3. On the computer, download the latest `lobuz-*.apk` from
-   [Releases](../../releases).
-4. On the phone, open Settings → Developer → Tool Manager and plug the phone
-   into the computer. Open the address the phone shows in the computer's
-   browser, and enter the pairing code.
-5. Choose Developer → Upload Tools and drop the APK onto the page.
-6. Lobuz appears in your tools shortly after. Open it and sign in to Qobuz.
+2. Download the latest `lobuz-*.apk` from [Releases](../../releases).
+
+On the phone:
+
+3. Go to Settings → Developer and set External Tools to all tools. Without
+   this, Lobuz won't show up, because Light hasn't signed it.
+4. In the same menu, open Tool Manager and plug the phone into the computer.
+
+On the computer:
+
+5. Open the address the phone shows in a browser and enter its pairing code.
+6. Choose Developer → Upload Tools and drop the APK onto the page.
+
+Lobuz appears in your tools on the phone shortly after. Open it and sign in to
+Qobuz.
 
 To update, upload the new APK the same way. Don't uninstall first: that deletes
 your downloads, sign-in and settings.
