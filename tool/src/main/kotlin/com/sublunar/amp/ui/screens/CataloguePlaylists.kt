@@ -4,6 +4,7 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import androidx.compose.foundation.layout.fillMaxSize
 import com.sublunar.amp.ui.components.listPadding
+import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.shuffled
 import com.thelightphone.sdk.SimpleLightScreen
 import com.sublunar.amp.ui.components.GlyphPlayRow
@@ -141,7 +142,7 @@ class CataloguePlaylistAddScreen(
         val source by App.source.collectAsState()
         val playlist = App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }
         val own = playlist != null && !playlist.readOnly
-        val followed = playlist?.readOnly == true
+        val followed = Catalogue.follows.collectAsState().value["pl-$playlistId"] ?: (playlist?.readOnly == true)
         ListScreen(onBack = { goBack() }, title = playlist?.name ?: playlistName, subtitle = "Playlist", headingRows = true) {
             ActionList {
                 if (!own) {
@@ -157,8 +158,9 @@ class CataloguePlaylistAddScreen(
     }
 
     private fun follow(follow: Boolean) {
+        Catalogue.followedHere("pl-$playlistId", follow)
         App.scope.launch {
-            val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch
+            val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch Catalogue.followedHere("pl-$playlistId", !follow)
             try {
                 catalogue.followPlaylist(playlistId, follow)
                 App.playlists.refreshPlaylists()
@@ -166,6 +168,7 @@ class CataloguePlaylistAddScreen(
                 throw e
             } catch (e: Exception) {
                 Log.w("AmpSync", "playlist follow failed: ${e.logName()}")
+                Catalogue.followedHere("pl-$playlistId", !follow)
                 App.tell("Qobuz didn't answer")
             }
         }
@@ -182,7 +185,8 @@ internal fun SimpleLightScreen<*>.CataloguePlaylistButtons(
     /** Whether the page rises behind the header: a row's spare height then, as an artist's page has. */
     bleeds: Boolean = false,
 ) {
-    val followed = App.playlists.allPlaylists.collectAsState().value.any { it.id == playlistId && it.readOnly }
+    val followed = Catalogue.follows.collectAsState().value["pl-$playlistId"]
+        ?: App.playlists.allPlaylists.collectAsState().value.any { it.id == playlistId && it.readOnly }
     Column {
         GlyphPlayRow(
             liked = followed,

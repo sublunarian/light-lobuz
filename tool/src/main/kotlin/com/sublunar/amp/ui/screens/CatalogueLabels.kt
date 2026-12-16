@@ -192,7 +192,8 @@ class CatalogueLabelScreen(
         }
         val shown = page.value
         val title = shown?.name?.ifBlank { null } ?: name
-        val followed = library.value?.following?.any { it.key == "lb-$id" } == true
+        val followedHere = Catalogue.follows.collectAsState().value["lb-$id"]
+        val followed = followedHere ?: (library.value?.following?.any { it.key == "lb-$id" } == true)
         val listState = rememberListAnchor(place)
         var nameBottomPx by remember(id) { mutableStateOf(Int.MAX_VALUE) }
         val photo = rememberCataloguePhoto(title, shown?.imageId)
@@ -362,14 +363,16 @@ class CatalogueLabelAddScreen(
     }
 
     private fun follow(follow: Boolean) {
+        Catalogue.followedHere("lb-$id", follow)
         App.scope.launch {
-            val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch
+            val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch Catalogue.followedHere("lb-$id", !follow)
             try {
                 catalogue.followLabel(id, follow)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w("AmpSync", "label follow failed: ${e.logName()}")
+                Catalogue.followedHere("lb-$id", !follow)
                 App.tell("Qobuz didn't answer")
             }
         }

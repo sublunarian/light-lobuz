@@ -191,6 +191,18 @@ object Catalogue {
 
     val playlists: StateFlow<Map<String, PlaylistCard>> get() = playlistCards
 
+    private val followsHere = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /**
+     * Follows made here since the app started, by kind and id ("lb-1", "ar-2",
+     * "pl-3"): shown at once, before Qobuz's lists, read again, catch up.
+     */
+    val follows: StateFlow<Map<String, Boolean>> get() = followsHere
+
+    fun followedHere(key: String, follow: Boolean) {
+        followsHere.update { it + (key to follow) }
+    }
+
     /** What a playlist's Recently Added and Label sorts go by, by song id: when each was added, and its record's label. */
     data class PlaylistFacts(val added: Map<String, Long> = emptyMap(), val labels: Map<String, String> = emptyMap())
 

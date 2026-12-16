@@ -88,7 +88,8 @@ class CatalogueLibraryArtistScreen(
         fun CatalogueLibrary.ours(key: String) = if (label) labelOf[key] == id else id in artistsOf[key].orEmpty()
         val tracks = remember(shown) { shown?.tracks?.filter { shown.ours("tr-${it.id}") }.orEmpty() }
         val releases = remember(shown) { shown?.releases?.filter { shown.ours("al-${it.id}") }.orEmpty() }
-        val followed = shown?.following?.any { it.key == (if (label) "lb-$id" else "ar-$id") } == true
+        val key = if (label) "lb-$id" else "ar-$id"
+        val followed = Catalogue.follows.collectAsState().value[key] ?: (shown?.following?.any { it.key == key } == true)
         val listState = rememberListAnchor("library-artist:$id")
         var nameBottomPx by remember(id) { mutableStateOf(Int.MAX_VALUE) }
         val photo = rememberCataloguePhoto(name, imageId)
@@ -157,15 +158,18 @@ class CatalogueLibraryArtistScreen(
     }
 
     private fun follow(follow: Boolean) {
+        val key = if (label) "lb-$id" else "ar-$id"
+        Catalogue.followedHere(key, follow)
         App.scope.launch {
             if (label) {
-                val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch
+                val catalogue = App.serverClient.value as? CatalogueServer ?: return@launch Catalogue.followedHere(key, !follow)
                 try {
                     catalogue.followLabel(id, follow)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w("AmpSync", "label follow failed: ${e.logName()}")
+                    Catalogue.followedHere(key, !follow)
                     App.tell("Qobuz didn't answer")
                 }
             } else {
