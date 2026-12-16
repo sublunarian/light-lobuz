@@ -150,6 +150,7 @@ class CataloguePlaylistAddScreen(
                         goBack()
                     }
                 }
+                if (tracks.isNotEmpty()) QueueRows(tracks)
                 DownloadRows(source, tracks, "Download Playlist")
             }
         }
