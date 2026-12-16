@@ -1,6 +1,6 @@
 # Lobuz
 
-An unofficial Light Phone III tool for Qobuz, built on
+An unofficial Qobuz player for the Light Phone III, built on
 [Amp](https://github.com/sublunarian/light-amp).
 
 <p align="center">
