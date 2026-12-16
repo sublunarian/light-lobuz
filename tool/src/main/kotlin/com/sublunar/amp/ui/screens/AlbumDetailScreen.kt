@@ -284,6 +284,7 @@ class AlbumDetailScreen(
                                             selection,
                                             onAlbumPage = albumId,
                                             downloaded = downloaded,
+                                            known = track,
                                         )
                                     }
                                 },

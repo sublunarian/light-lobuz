@@ -417,6 +417,7 @@ private fun SimpleLightScreen<*>.openQueueOptions(index: Int, selection: Selecti
             track.id,
             queueIndex = index,
             onSelect = { selection.begin(track.id) },
+            known = track,
         )
     }
 }

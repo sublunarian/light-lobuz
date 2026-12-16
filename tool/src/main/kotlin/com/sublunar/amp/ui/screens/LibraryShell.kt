@@ -488,7 +488,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
                         }
                     },
                     onLongClick = {
-                        if (!selection.active) openTrackActions(track.id, selection, downloaded = view.narrowing.downloaded)
+                        if (!selection.active) openTrackActions(track.id, selection, downloaded = view.narrowing.downloaded, known = track)
                     },
                 )
             }

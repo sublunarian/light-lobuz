@@ -221,7 +221,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                     LibraryNav.closeSearch()
                                     playFromRow(listOf(track), 0)
                                 },
-                                onLongClick = { openTrackActions(track.id, null) },
+                                onLongClick = { openTrackActions(track.id, null, known = track) },
                             )
                         }
                     }

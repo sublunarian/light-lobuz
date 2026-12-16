@@ -265,6 +265,8 @@ fun SimpleLightScreen<*>.openTrackActions(
     onAlbumPage: String? = null,
     onArtistPage: String? = null,
     downloaded: Boolean = false,
+    /** The row's own song, for one no library row holds (a catalogue's): never "Track not found". */
+    known: Track? = null,
 ) {
     go {
         TrackActionsScreen(
@@ -274,6 +276,7 @@ fun SimpleLightScreen<*>.openTrackActions(
             onAlbumPage = onAlbumPage,
             onArtistPage = onArtistPage,
             downloaded = downloaded,
+            known = known,
         )
     }
 }

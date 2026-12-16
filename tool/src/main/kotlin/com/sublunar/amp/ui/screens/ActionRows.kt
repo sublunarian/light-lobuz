@@ -68,8 +68,9 @@ fun SimpleLightScreen<Unit>.QueueRows(tracks: List<Track>) {
 
 @Composable
 fun SimpleLightScreen<Unit>.LikeTrackRow(track: Track) {
-    // Lobuz: a like made here counts at once, for a song with no library row to hold it.
-    val liked = App.library.songLikes.collectAsState().value[track.id] ?: track.liked
+    // Lobuz: a like made here counts at once, and one the library holds though this copy doesn't say so.
+    val songLiked = rememberSongLiked()
+    val liked = App.library.songLikes.collectAsState().value[track.id] ?: (track.liked || songLiked(track))
     TextRow(title = if (liked) "Unlike" else "Like") {
         App.scope.launch { App.library.setTrackLiked(track, !liked) }
         goBack()

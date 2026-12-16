@@ -137,7 +137,7 @@ class ArtistDetailScreen(
                 // A preview of what the artist is known for, not a list to keep: no download marks.
                 artworkHidden = true,
                 onClick = { playFromRow(popular, index, fromDownloads = downloaded) },
-                onLongClick = { openTrackActions(track.id, null, onArtistPage = name, downloaded = downloaded) },
+                onLongClick = { openTrackActions(track.id, null, onArtistPage = name, downloaded = downloaded, known = track) },
                 number = index + 1,
                 oneLinePx = POPULAR_ROW_PX,
             )
@@ -610,6 +610,7 @@ class ArtistPopularScreen(
                                         selection,
                                         onArtistPage = name,
                                         downloaded = downloaded,
+                                        known = track,
                                     )
                                 }
                             },
