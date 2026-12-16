@@ -34,6 +34,29 @@ Full tracks need a Qobuz subscription. Without one, only 30-second previews play
 Hold a song, album or playlist for its options. Settings is the gear at the top
 of the Library page.
 
+## Installing
+
+Lobuz isn't in Light's Tool Library. You install it with Light's Tool Manager,
+using a computer and a USB cable.
+
+1. On [dashboard.thelightphone.com](https://dashboard.thelightphone.com), go to
+   Phone, choose your Light Phone, then Settings, and turn on Developer Mode.
+2. On the phone, go to Settings → Developer and set External Tools to all
+   tools. Without this, Lobuz won't show up, because Light hasn't signed it.
+3. On the computer, download the latest `lobuz-*.apk` from
+   [Releases](../../releases).
+4. On the phone, open Settings → Developer → Tool Manager and plug the phone
+   into the computer. Open the address the phone shows in the computer's
+   browser, and enter the pairing code.
+5. Choose Developer → Upload Tools and drop the APK onto the page.
+6. Lobuz appears in your tools shortly after. Open it and sign in to Qobuz.
+
+To update, upload the new APK the same way. Don't uninstall first: that deletes
+your downloads, sign-in and settings.
+
+To uninstall, open the Tool Manager, choose Developer → Uninstall Tools and
+enter `com.sublunar.lobuz`.
+
 ## Known issues
 
 - When Qobuz's website is having trouble, signing in can show "502 Bad Gateway"
