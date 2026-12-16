@@ -151,6 +151,8 @@ fun TrackRow(
     artworkHidden: Boolean = App.hideListArtwork.collectAsState().value,
     /** A liked song: a filled heart at the start of its second line, as Qobuz's app marks one. */
     heart: Boolean = false,
+    /** Lobuz: a label's picture, round as an artist's. */
+    round: Boolean = false,
 ) {
     val oneLine = subtitle.isBlank() && !heart && !keepSubtitleLine && artworkHidden && selected == null
     val underTitle = subtitle.isNotBlank() || keepSubtitleLine
@@ -177,6 +179,7 @@ fun TrackRow(
                 size = px(if (big) TALL_ROW_ART_PX else ROW_ART_PX),
                 fallback = fallback,
                 fromSource = coverSource,
+                corner = if (round) px(ROW_ART_PX) / 2 else px(COVER_CORNER_PX),
             )
             // Only beside artwork: with none, the title belongs against the mark.
             Spacer(Modifier.width(px(ROW_GAP_PX)))

@@ -100,6 +100,7 @@ class QobuzClient(
             val album = serverJson.decodeFromString<QobuzAlbum>(
                 api.get("album/get", listOf("album_id" to albumId, "offset" to "$offset", "limit" to "$ALBUM_PAGE")),
             )
+            if (offset == 0) album.label?.let { Catalogue.keepAlbumLabel(albumId, it.toCatalogueLabel()) }
             val page = album.tracks ?: break
             tracks += page.items.filter { it.playable }.map { it.toTrack(onAlbum = album) }
             offset += page.items.size
@@ -680,7 +681,24 @@ class QobuzClient(
             api.get("album/get", listOf("album_id" to id, "offset" to "0", "limit" to "1")),
         )
         if (album.id.isBlank()) return null
+        album.label?.let { Catalogue.keepAlbumLabel(album.id, it.toCatalogueLabel()) }
         return album.toAlbum(liked = false).also { Catalogue.keep(listOf(it)) }
+    }
+
+    private val labelPictures = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** As the library keeps it, else asked of label/getList once a run: "" for none. */
+    override suspend fun labelPicture(id: String): String? {
+        labelPictures[id]?.let { return it.ifEmpty { null } }
+        val kept = QobuzLibraryStore.load(userId)?.labelImages?.get(id)
+        val labelId = id.toLongOrNull() ?: return null
+        val picture = kept ?: run {
+            val body = buildJsonObject { putJsonArray("labels_id") { add(labelId) } }.toString()
+            serverJson.decodeFromString<QobuzLabelList>(api.postJson("label/getList", body)).labels?.items
+                ?.firstOrNull { it.id.toString() == id }?.imageUrl().orEmpty()
+        }
+        labelPictures[id] = picture
+        return picture.ifEmpty { null }
     }
 
     override suspend fun catalogueReleaseInfo(id: String): CatalogueReleaseInfo? {

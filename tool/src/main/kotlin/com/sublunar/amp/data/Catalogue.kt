@@ -135,6 +135,9 @@ interface CatalogueServer {
     /** All of a label's releases in one of its page's sections, by the section's key. */
     suspend fun catalogueLabelReleases(labelId: String, key: String): List<Album> = emptyList()
 
+    /** A label's picture, where the catalogue has one: a release's Released by. */
+    suspend fun labelPicture(id: String): String? = null
+
     /** All of the catalogue's playlists of a label. */
     suspend fun catalogueLabelPlaylists(labelId: String): List<Playlist> = emptyList()
 
@@ -190,6 +193,16 @@ object Catalogue {
     private val playlistCards = MutableStateFlow<Map<String, PlaylistCard>>(emptyMap())
 
     val playlists: StateFlow<Map<String, PlaylistCard>> get() = playlistCards
+
+    private val albumLabels = MutableStateFlow<Map<String, CatalogueLabel>>(emptyMap())
+
+    /** Which label put out a release, as its page read it: Released by, at its end. */
+    val releaseLabels: StateFlow<Map<String, CatalogueLabel>> get() = albumLabels
+
+    fun keepAlbumLabel(albumId: String, label: CatalogueLabel) {
+        if (label.name.isBlank()) return
+        albumLabels.update { if (it[albumId] == label) it else it + (albumId to label) }
+    }
 
     private val followsHere = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 

@@ -306,6 +306,8 @@ class AlbumDetailScreen(
                                     ),
                                 )
                             }
+                            // Lobuz: the label that put it out, where the catalogue names one.
+                            item { ReleasedBy(albumId) }
                         }
                     }
                 }

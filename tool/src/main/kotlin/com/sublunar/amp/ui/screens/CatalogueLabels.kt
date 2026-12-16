@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.LabelSymbol
+import androidx.compose.runtime.produceState
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_PX
 import com.sublunar.amp.ui.components.ROW_SUB_LINE_PX
@@ -403,3 +405,30 @@ internal fun CatalogueFacts(facts: List<Pair<String, String>>) {
 
 /** Between one fact and the next. */
 private const val FACT_GAP_PX = 24
+
+/**
+ * At the end of a release's page, the label that put it out, as Qobuz's apps
+ * show it: its picture, round, its name, and "Label"; a tap opens its page.
+ * Nothing where the release's label isn't known.
+ */
+@Composable
+internal fun SimpleLightScreen<*>.ReleasedBy(albumId: String) {
+    val label = Catalogue.releaseLabels.collectAsState().value[albumId] ?: return
+    val picture by produceState(label.imageId, label.id) {
+        val catalogue = App.serverClient.value as? CatalogueServer ?: return@produceState
+        value = value ?: runCatching { catalogue.labelPicture(label.id) }.getOrNull()
+    }
+    Column {
+        ShelfHeading("Released by", first = true, onSeeAll = null)
+        TrackRow(
+            title = label.name,
+            subtitle = "Label",
+            coverArtId = picture,
+            fallback = LabelSymbol,
+            round = true,
+            onClick = { openCatalogueLabel(label.id, label.name) },
+        )
+        Spacer(Modifier.height(px(SHELF_GAP_ABOVE_PX)))
+    }
+}
+
