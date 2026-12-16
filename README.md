@@ -26,20 +26,17 @@ Qobuz is a trademark of its owner.
 
 ## Features
 
-- Search the Qobuz catalogue by artist, release, track or playlist.
-- Artist pages with Most Popular, Latest Release, Critics' Pick and similar artists.
-- Your favorites, playlists, purchases and followed artists and labels.
-- Like, follow and edit playlists. Changes sync with Qobuz.
+- Search all of Qobuz, and browse artist, label, release and playlist pages.
+- Your favorites, playlists and purchases, kept in sync with Qobuz.
 - Song radio, and Autoplay when the queue ends.
-- Offline downloads.
+- Synced lyrics.
 - Cast to AirPlay and DLNA speakers.
-- Synced lyrics from lrclib.net.
 - Lossless playback in CD quality.
 
 Full tracks need a Qobuz subscription. Without one, only 30-second previews play.
 
-Hold a song, album or playlist for its options. Settings is the gear at the top
-of the Library page.
+Hold a song, release or playlist for its options. Settings is the gear at the
+top of the Library page.
 
 ## Installing
 
@@ -69,7 +66,7 @@ On the phone:
    appears in your tools. Open it and sign in to Qobuz.
 
 To update, upload the new APK the same way, then disconnect. Don't uninstall
-first: that deletes your downloads, sign-in and settings.
+first: that deletes your sign-in and settings.
 
 To uninstall, open the Tool Manager, choose Developer → Uninstall Tools and
 enter `com.sublunar.lobuz`.
