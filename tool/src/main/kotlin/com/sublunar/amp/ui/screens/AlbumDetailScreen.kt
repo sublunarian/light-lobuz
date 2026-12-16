@@ -4,6 +4,7 @@ import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.data.workTitles
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,7 @@ import com.sublunar.amp.ui.components.NumberedRow
 import com.sublunar.amp.ui.components.GlyphPlayRow
 import com.sublunar.amp.ui.components.BLEED_SPARE_PX
 import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
+import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
@@ -348,16 +350,10 @@ class AlbumDetailScreen(
      */
     @Composable
     private fun CoverCard(album: Album, cover: ImageBitmap?, onArtist: () -> Unit, onTitleBottom: (Int) -> Unit) {
-        // The title has first claim on the room: a title on its last line
-        // leaves the artist one.
-        var titleLines by remember(album.id) { mutableStateOf(1) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX),
-                    bottom = px(COVER_TEXT_TO_GLYPHS_PX),
-                ),
+                .padding(start = px(SCROLLBAR_LANE_PX - LIST_EDGE_PX)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ArtworkTile(
@@ -371,27 +367,41 @@ class AlbumDetailScreen(
                     onLongClick = { go { AlbumArtworkScreen(it, album.id) } },
                 ),
             )
-            Spacer(Modifier.height(px(COVER_TO_TEXT_PX)))
-            CardTitle(
-                album.title,
-                maxLines = CARD_TITLE_LINES,
-                onTitleBottom = onTitleBottom,
-            ) { titleLines = it }
-            // Close under the title and line on line, as "Artist" is under an artist's name.
-            Box(Modifier.pulledUp(px(CARD_SUB_PULL_PX))) {
-                ArtistLink(onArtist) {
-                    AppText(
-                        album.artist,
-                        pxSp(CARD_SUB_PX),
-                        lineHeight = pxSp(CARD_SUB_LINE_PX),
-                        role = TextRole.Detail,
-                        dim = true,
-                        align = TextAlign.Center,
-                        maxLines = if (titleLines >= CARD_TITLE_LINES) 1 else CARD_ARTIST_LINES,
-                        exact = true,
-                    )
-                    CardYear(album, 0)
-                }
+            // Laid out as an artist's card, line for line: see ArtistNameCard and KindLine.
+            Spacer(Modifier.height(px(3 * ROW_H_PX - COVER_PX)))
+            CardTitle(album.title, maxLines = CARD_TITLE_LINES, onTitleBottom = onTitleBottom, large = true)
+            Spacer(Modifier.height(px(CARD_TITLE_GAP_PX)))
+            Box(Modifier.pulledUp(px(KIND_LINE_PULL_PX))) {
+                ArtistLink(onArtist) { CreditLine(album) }
+            }
+            Spacer(Modifier.height(px(KIND_LINE_PULL_PX)))
+        }
+    }
+
+    /** "Nils Frahm • 2020" on one line: a long credit is cut short, never the year. */
+    @Composable
+    private fun CreditLine(album: Album) {
+        Row {
+            AppText(
+                album.artist,
+                pxSp(CARD_SUB_PX),
+                lineHeight = pxSp(CARD_SUB_LINE_PX),
+                role = TextRole.Detail,
+                dim = true,
+                maxLines = 1,
+                exact = true,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            album.year?.let {
+                AppText(
+                    " • $it",
+                    pxSp(CARD_SUB_PX),
+                    lineHeight = pxSp(CARD_SUB_LINE_PX),
+                    role = TextRole.Detail,
+                    dim = true,
+                    maxLines = 1,
+                    exact = true,
+                )
             }
         }
     }
@@ -484,13 +494,11 @@ private const val GLYPHS_TO_TRACKS_PX = 31
 
 /**
  * An album's cover, as large as an artist's photo and like it from the top of the
- * screen, behind the header, with its text and actions under it. With a one-line
- * title, artist and year, the actions sit where an artist's, a label's and a
- * playlist's do, the same row: Play in one place on every page.
+ * screen, behind the header, with its text and actions under it, all as an
+ * artist's: with a one-line title the actions sit where an artist's, a label's
+ * and a playlist's do, Play in one place on every page.
  */
 private const val COVER_PX = 400
-private const val COVER_TO_TEXT_PX = 32
-private const val COVER_TEXT_TO_GLYPHS_PX = 7
 private const val COVER_GLYPH_ROW_PX = GLYPH_PLAY_ROW_PX + BLEED_SPARE_PX
 
 /**
@@ -499,14 +507,13 @@ private const val COVER_GLYPH_ROW_PX = GLYPH_PLAY_ROW_PX + BLEED_SPARE_PX
  * Without one, neither is cut off.
  */
 private const val CARD_TITLE_LINES = 3
-private const val CARD_ARTIST_LINES = 2
+
+/** Under the title, as under an artist's name: see ArtistNameCard. */
+private const val CARD_TITLE_GAP_PX = 16
 
 /** The card's credit and year: the SDK's detail size and line, as "Artist" under an artist's name. */
 private const val CARD_SUB_PX = LightType.DETAIL_PX
 private const val CARD_SUB_LINE_PX = LightType.DETAIL_LINE_PX
-
-/** Under a cover, how far the credit tucks up under the title: as near as "Artist" to a name. */
-private const val CARD_SUB_PULL_PX = 6
 
 /** Without a cover, the same air between title, credit and year: the leading of copy, the title's type. */
 private const val TEXT_CARD_LINE_GAP_PX = LightType.COPY_LINE_PX - LightType.COPY_PX
