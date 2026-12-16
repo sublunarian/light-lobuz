@@ -1,6 +1,7 @@
 package com.sublunar.amp.source.qobuz
 
 import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.Playlist
 import com.sublunar.amp.data.ReleaseType
 import com.sublunar.amp.data.ServerException
@@ -242,7 +243,7 @@ internal fun QobuzTrack.toTrack(onAlbum: QobuzAlbum? = null, liked: Boolean = fa
 internal fun QobuzPlaylist.toPlaylist(userId: String): Playlist = Playlist(
     id = id.toString(),
     name = name,
-    coverArtId = (images300 + images + imageRectangle).firstOrNull(),
+    coverArtId = cover().also { Catalogue.keepPlaylist(id.toString(), owner?.name, it) },
     // Added to the library: made here, or followed — a followed playlist's own making is another listener's.
     createdAt = (subscribedAt ?: createdAt) * 1000,
     updatedAt = updatedAt * 1000,
@@ -250,6 +251,8 @@ internal fun QobuzPlaylist.toPlaylist(userId: String): Playlist = Playlist(
     // Another listener's playlist, followed: Qobuz takes no edits to it from this account.
     readOnly = owner != null && owner.id.toString() != userId,
 )
+
+internal fun QobuzPlaylist.cover(): String? = (images300 + images + imageRectangle).firstOrNull()
 
 /** What a track's title carries when Qobuz will only play its 30-second preview. */
 internal const val PREVIEW_MARK = " · Preview"

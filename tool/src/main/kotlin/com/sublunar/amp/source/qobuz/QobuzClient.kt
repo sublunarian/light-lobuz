@@ -176,6 +176,7 @@ class QobuzClient(
                     listOf("playlist_id" to id, "extra" to "tracks", "offset" to "$offset", "limit" to "$LIST_PAGE"),
                 ),
             )
+            if (offset == 0) Catalogue.keepPlaylist(id, playlist.owner?.name, playlist.cover())
             val page = playlist.tracks ?: break
             tracks += page.items
             offset += page.items.size

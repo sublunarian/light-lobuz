@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +86,10 @@ class PlaylistDetailScreen(
     // Up briefly after a write fails: the list has just gone back to how it was,
     // which otherwise looks like the edit never happened.
     private val saveFailed = mutableStateOf(false)
+
+    // Lobuz: whether a catalogue's card has scrolled its name under the header, and where that name ends.
+    private val cardTitleGone = mutableStateOf(false)
+    private var cardTitleBottomPx = 0
 
     // Edits are written one at a time in the order made (see [edit]). lastEdit is
     // the tail of that line. editEpoch moves on when a write fails, which tells the
@@ -163,6 +168,7 @@ class PlaylistDetailScreen(
         val albums by App.library.albums.collectAsState()
 
         val selection = rememberSelection("playlist:$playlistId")
+        val catalogueCard = App.source.collectAsState().value.supportsCatalogue
 
         // The stored name, not the one this screen was opened with: the corner menu
         // can rename the playlist while this page is under it.
@@ -192,7 +198,8 @@ class PlaylistDetailScreen(
                     } else {
                         AppHeader(
                             onBack = { goBack() },
-                            title = liveName,
+                            // Lobuz: a catalogue's card holds the name until it scrolls under here.
+                            title = if (catalogueCard && !cardTitleGone.value) "" else liveName,
                             // More, as every library page has, with the playlist's own rows at its top.
                             rightAction = HeaderAction(AppIcons.Sort) {
                                 go {
@@ -272,6 +279,11 @@ class PlaylistDetailScreen(
         val dropTarget = drag.dropTarget(orderedKeys, rowPx)
 
         drag.AutoScroll(listState, rowPx)
+        LaunchedEffect(listState, editing) {
+            if (editing) return@LaunchedEffect
+            snapshotFlow { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > cardTitleBottomPx }
+                .collect { cardTitleGone.value = it }
+        }
 
         Box(
             Modifier
@@ -296,9 +308,12 @@ class PlaylistDetailScreen(
                             App.playback.playQueue(tracks, 0, fromDownloads = fromDownloads)
                             go { NowPlayingScreen(it) }
                         }
-                        // A catalogue's: +, Play and Shuffle, as its records have.
+                        // A catalogue's: its card, then +, Play and Shuffle, as its records have.
                         if (App.source.collectAsState().value.supportsCatalogue) {
-                            CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play)
+                            Column {
+                                CataloguePlaylistCard(playlistId, playlistName) { cardTitleBottomPx = it }
+                                CataloguePlaylistButtons(playlistId, playlistName, list.map { it.track }, play)
+                            }
                         } else {
                             ShuffleRow { play(shuffled(list.map { it.track })) }
                         }

@@ -150,7 +150,8 @@ internal fun SimpleLightScreen<*>.SearchView() {
             },
             onEdit = { LibraryNav.typing.value = true },
             onBack = if (typing) cancel else backToTyping,
-            centred = !typing,
+            // Lobuz: the query stays where it was typed, left, with the results under it.
+            centred = !typing && !catalogue,
         )
         Box(modifier = Modifier.weight(1f)) {
             // While typing with nothing typed yet, nothing listed: results come

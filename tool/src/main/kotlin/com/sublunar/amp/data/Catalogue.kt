@@ -184,6 +184,21 @@ object Catalogue {
 
     fun album(id: String): Album? = synchronized(albums) { albums[id] }
 
+    /** Who made a playlist and its picture, as Qobuz last described it: for its page's card. */
+    data class PlaylistCard(val owner: String?, val coverArtId: String?)
+
+    private val playlistCards = MutableStateFlow<Map<String, PlaylistCard>>(emptyMap())
+
+    val playlists: StateFlow<Map<String, PlaylistCard>> get() = playlistCards
+
+    fun keepPlaylist(id: String, owner: String?, coverArtId: String?) {
+        playlistCards.update { held ->
+            val was = held[id]
+            val now = PlaylistCard(owner?.takeIf { it.isNotBlank() } ?: was?.owner, coverArtId ?: was?.coverArtId)
+            if (now == was) held else held + (id to now)
+        }
+    }
+
     fun keep(found: Collection<Album>) {
         if (found.isEmpty()) return
         synchronized(albums) { found.forEach { albums[it.id] = it } }
