@@ -353,7 +353,10 @@ class CatalogueLabelAddScreen(
                     follow(!followed)
                     goBack()
                 }
-                if (topTracks.isNotEmpty()) AddToPlaylistRow(topTracks.map { it.id }) { goBack() }
+                if (topTracks.isNotEmpty()) {
+                    QueueRows(topTracks)
+                    AddToPlaylistRow(topTracks.map { it.id }) { goBack() }
+                }
             }
         }
     }

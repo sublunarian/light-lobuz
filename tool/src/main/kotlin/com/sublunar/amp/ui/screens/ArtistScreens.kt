@@ -528,6 +528,8 @@ class ArtistAddScreen(
             ActionList {
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (source.supportsLikes) FollowArtistRow(name, liked) { goBack() }
+                // Lobuz: what Play plays, next or last, as a record's hold has.
+                if (songs.isNotEmpty()) QueueRows(songs)
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
                 // Not an artist's whole catalogue: a release or a song at a time.
                 if (!source.supportsCatalogue) DownloadRows(source, theirs, "Download All Albums")

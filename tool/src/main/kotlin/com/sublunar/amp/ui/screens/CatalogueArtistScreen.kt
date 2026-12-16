@@ -556,7 +556,10 @@ class CatalogueArtistAddScreen(
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
                 FollowArtistRow(name, followed) { goBack() }
-                if (topTracks.isNotEmpty()) AddToPlaylistRow(topTracks.map { it.id }) { goBack() }
+                if (topTracks.isNotEmpty()) {
+                    QueueRows(topTracks)
+                    AddToPlaylistRow(topTracks.map { it.id }) { goBack() }
+                }
             }
         }
     }

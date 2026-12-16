@@ -113,6 +113,8 @@ class AlbumAddScreen(
                         goBack()
                     }
                 }
+                // Lobuz: as a record's hold has them.
+                QueueRows(songs)
                 AddToPlaylistRow(songs.map { it.id }) { goBack() }
                 DownloadRows(source, whole, "Download Album")
             }
