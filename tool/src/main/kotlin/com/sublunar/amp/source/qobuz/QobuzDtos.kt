@@ -84,6 +84,8 @@ internal data class QobuzTrack(
     @SerialName("purchased_at") val purchasedAt: Long? = null,
     /** In a playlist, this entry's own id: what a remove or a move names, as a song can be in it twice. */
     @SerialName("playlist_track_id") val playlistTrackId: Long? = null,
+    /** In a playlist, when this entry was added: Recently Added. */
+    @SerialName("created_at") val createdAt: Long? = null,
 ) {
     /** Neither the track nor its preview plays — rights, region: Qobuz's own apps leave it out. */
     val playable: Boolean get() = streamable || sampleable

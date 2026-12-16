@@ -101,12 +101,15 @@ data class PlaylistSortChoice(
 )
 
 /** A playlist's songs: as the playlist has them, or sorted for the page; newest first by date. */
-enum class PlaylistTrackSort(val label: String, val descendingByNature: Boolean = false) {
-    PLAYLIST_ORDER("Playlist Order"),
-    TITLE("Title"),
+enum class PlaylistTrackSort(val label: String, val descendingByNature: Boolean = false, val offered: Boolean = true) {
+    // Lobuz: Qobuz's own sorts, in its order. Title and Release Date stay, unoffered, for choices already stored.
+    PLAYLIST_ORDER("Custom Order"),
+    RECENTLY_ADDED("Recently Added", descendingByNature = true),
+    ALBUM("Release"),
     ARTIST("Artist"),
-    ALBUM("Album"),
-    RELEASE_DATE("Release Date", descendingByNature = true),
+    LABEL("Label"),
+    TITLE("Title", offered = false),
+    RELEASE_DATE("Release Date", descendingByNature = true, offered = false),
 }
 
 /** An artist's own records: by date or by name, in each release-type group where [AppSettings.groupReleaseTypes] is on. */

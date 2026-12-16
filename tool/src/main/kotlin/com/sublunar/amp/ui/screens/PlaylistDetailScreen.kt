@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import com.sublunar.amp.App
 import com.sublunar.amp.data.Album
+import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.PlaylistSortChoice
 import com.sublunar.amp.data.PlaylistTrackSort
 import com.sublunar.amp.data.PlaylistView
@@ -229,7 +230,7 @@ class PlaylistDetailScreen(
                 null -> CenteredNote("Loading…")
                 else -> {
                     val shown = remember(list, sort, reversed, albums) {
-                        sortedEntries(list.filter { it.shown }, sort, reversed, albums)
+                        sortedEntries(list.filter { it.shown }, sort, reversed, albums, playlistId)
                     }
                     // A drag means a new position only in the playlist's own order, forwards.
                     val reorderable = sort == PlaylistTrackSort.PLAYLIST_ORDER && !reversed
@@ -275,6 +276,7 @@ class PlaylistDetailScreen(
             (App.settings.playlistSorts.value[sortKey] ?: PlaylistSortChoice()).sort,
             (App.settings.playlistSorts.value[sortKey] ?: PlaylistSortChoice()).reversed,
             App.library.albums.value,
+            playlistId,
         )
 
     /** The tracks. Edit mode is one mode: the grab bars appear and rows become selectable together. */
@@ -533,16 +535,27 @@ private fun <E> sortedEntries(
     sort: PlaylistTrackSort,
     reversed: Boolean,
     albums: List<Album>,
+    playlistId: String,
     track: (E) -> Track,
 ): List<E> {
-    val sorted = sortedEntries(entries, sort, albums, track)
+    val sorted = sortedEntries(entries, sort, albums, playlistId, track)
     return if (reversed) sorted.asReversed() else sorted
 }
 
-private fun <E> sortedEntries(entries: List<E>, sort: PlaylistTrackSort, albums: List<Album>, track: (E) -> Track): List<E> {
+private fun <E> sortedEntries(entries: List<E>, sort: PlaylistTrackSort, albums: List<Album>, playlistId: String, track: (E) -> Track): List<E> {
     val onRecord = compareBy<E>({ titleKey(track(it).album) }, { track(it).discNumber ?: 0 }, { track(it).trackNumber ?: 0 })
     return when (sort) {
         PlaylistTrackSort.PLAYLIST_ORDER -> entries
+        // Lobuz: newest first, as Qobuz says each was added; a tie keeps the playlist's order.
+        PlaylistTrackSort.RECENTLY_ADDED -> {
+            val added = Catalogue.factsOf(playlistId).added
+            entries.sortedByDescending { added[track(it).id] ?: 0L }
+        }
+        // Lobuz: by its record's label, songs with none last.
+        PlaylistTrackSort.LABEL -> {
+            val labels = Catalogue.factsOf(playlistId).labels
+            entries.sortedWith(compareBy<E>({ labels[track(it).id] == null }, { nameKey(labels[track(it).id].orEmpty()) }).then(onRecord))
+        }
         PlaylistTrackSort.TITLE -> entries.sortedBy { titleKey(track(it).title) }
         PlaylistTrackSort.ARTIST -> entries.sortedWith(compareBy<E> { nameKey(track(it).artist) }.then(onRecord))
         PlaylistTrackSort.ALBUM -> entries.sortedWith(onRecord)
@@ -561,7 +574,8 @@ private fun sortedEntries(
     sort: PlaylistTrackSort,
     reversed: Boolean,
     albums: List<Album>,
-) = sortedEntries(entries, sort, reversed, albums) { it.track }
+    playlistId: String,
+) = sortedEntries(entries, sort, reversed, albums, playlistId) { it.track }
 
 /** Where a playlist's own sort is stored: by source as well, since two servers' ids can match. */
 fun playlistSortKey(playlistId: String): String = "${App.source.value.id}:$playlistId"
@@ -590,7 +604,7 @@ class PlaylistTrackSortScreen(
         val (sort, reversed) = playlistSortOf(sortKey)
         ListScreen(onBack = { goBack() }, title = "Sort by", subtitle = "Songs", headingRows = true) {
             ScrollableList {
-                items(PlaylistTrackSort.entries) { option ->
+                items(PlaylistTrackSort.entries.filter { it.offered }) { option ->
                     val selected = option == sort
                     TextRow(
                         title = option.label,

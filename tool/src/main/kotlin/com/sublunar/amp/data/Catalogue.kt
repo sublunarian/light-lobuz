@@ -191,6 +191,17 @@ object Catalogue {
 
     val playlists: StateFlow<Map<String, PlaylistCard>> get() = playlistCards
 
+    /** What a playlist's Recently Added and Label sorts go by, by song id: when each was added, and its record's label. */
+    data class PlaylistFacts(val added: Map<String, Long> = emptyMap(), val labels: Map<String, String> = emptyMap())
+
+    private val playlistFacts = MutableStateFlow<Map<String, PlaylistFacts>>(emptyMap())
+
+    fun factsOf(playlistId: String): PlaylistFacts = playlistFacts.value[playlistId] ?: PlaylistFacts()
+
+    fun keepPlaylistFacts(id: String, facts: PlaylistFacts) {
+        playlistFacts.update { it + (id to facts) }
+    }
+
     fun keepPlaylist(id: String, owner: String?, coverArtId: String?) {
         playlistCards.update { held ->
             val was = held[id]

@@ -181,7 +181,20 @@ class QobuzClient(
             tracks += page.items
             offset += page.items.size
         } while (page.items.isNotEmpty() && offset < page.total)
+        keepSortFacts(id, tracks)
         return tracks
+    }
+
+    /** When each song was added and its record's label, for the playlist page's sorts; a song in twice goes by its later add. */
+    private fun keepSortFacts(id: String, tracks: List<QobuzTrack>) {
+        val added = mutableMapOf<String, Long>()
+        val labels = mutableMapOf<String, String>()
+        for (track in tracks) {
+            val key = track.id.toString()
+            track.createdAt?.let { added[key] = maxOf(added[key] ?: 0L, it) }
+            track.album?.label?.name?.takeIf { it.isNotBlank() }?.let { labels[key] = it }
+        }
+        Catalogue.keepPlaylistFacts(id, Catalogue.PlaylistFacts(added, labels))
     }
 
     // --- Playlist edits, as the web player makes them ------------------------------
