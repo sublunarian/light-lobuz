@@ -507,6 +507,9 @@ fun GlyphPlayRow(
             GlyphAction(onRadio) { AppIcon(AppIcons.Radio, size = px(ROW_ACTION_ICON_PX)) }
         } else if (onShuffle != null) {
             GlyphAction(onShuffle) { AppIcon(AppIcons.Shuffle, size = px(ROW_ACTION_ICON_PX)) }
+        } else {
+            // Lobuz: a label has neither; the place stays, so Play stays in the middle.
+            Box(Modifier.width(px(GLYPH_COLUMN_PX)))
         }
     }
 }

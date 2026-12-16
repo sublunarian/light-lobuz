@@ -10,37 +10,22 @@ import com.sublunar.amp.ui.components.HeaderOverPage
 import com.sublunar.amp.ui.components.headerTakesOverPx
 import com.sublunar.amp.data.titleKey
 import com.sublunar.amp.ui.components.indexLetterOf
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
-import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Catalogue
 import com.sublunar.amp.data.CatalogueHit
 import com.sublunar.amp.data.CatalogueLabel
@@ -48,32 +33,24 @@ import com.sublunar.amp.data.CatalogueLibrary
 import com.sublunar.amp.data.CatalogueProfile
 import com.sublunar.amp.data.CatalogueServer
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.ui.components.TextRow
+import com.sublunar.amp.ui.components.ListScreen
+import com.sublunar.amp.ui.components.GlyphPlayRow
+import com.sublunar.amp.ui.components.ActionList
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
-import com.sublunar.amp.ui.CANVAS_W_PX
-import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.AppHeader
-import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtistRow
-import com.sublunar.amp.ui.components.ArtworkTile
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
 import com.sublunar.amp.ui.components.HeaderAction
-import com.sublunar.amp.ui.components.HowToRegSymbol
-import com.sublunar.amp.ui.components.LIST_EDGE_PX
-import com.sublunar.amp.ui.components.LabelSymbol
 import com.sublunar.amp.ui.components.LocalHeadedLists
-import com.sublunar.amp.ui.components.PersonAddSymbol
-import com.sublunar.amp.ui.components.ROW_ACTION_ICON_PX
-import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ScrollableList
 import com.sublunar.amp.ui.components.TextRole
 import com.sublunar.amp.ui.components.TrackRow
-import com.sublunar.amp.ui.components.appClickable
-import com.sublunar.amp.ui.components.rememberArtworkLoad
 import com.sublunar.amp.ui.components.rememberListAnchor
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
@@ -247,10 +224,11 @@ class CatalogueLabelScreen(
                         }
                         item(key = "play") {
                             Column {
-                                LabelPlayRow(
-                                    followed = followed,
+                                // An artist's row: + (Follow) and Play, with no Radio for a label.
+                                GlyphPlayRow(
+                                    liked = followed,
+                                    onAdd = { go { CatalogueLabelAddScreen(it, id, title, followed, shown.topTracks) } },
                                     onPlay = { play(shown.topTracks, title) },
-                                    onFollow = { follow(!followed) },
                                     heightPx = GLYPH_PLAY_ROW_PX + if (bleeds) BLEED_SPARE_PX else 0,
                                 )
                                 Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
@@ -356,6 +334,29 @@ class CatalogueLabelScreen(
         App.playback.playQueue(tracks, 0, name = title)
         go { NowPlayingScreen(it) }
     }
+}
+
+/** The "+" of a label's page, as an artist's: following it, and its popular tracks to a playlist. */
+class CatalogueLabelAddScreen(
+    sealed: SealedLightActivity,
+    private val id: String,
+    private val name: String,
+    private val followed: Boolean,
+    private val topTracks: List<Track>,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
+            ActionList {
+                TextRow(title = if (followed) "Unfollow Label" else "Follow Label") {
+                    follow(!followed)
+                    goBack()
+                }
+                if (topTracks.isNotEmpty()) AddToPlaylistRow(topTracks.map { it.id }) { goBack() }
+            }
+        }
+    }
 
     private fun follow(follow: Boolean) {
         App.scope.launch {
@@ -372,38 +373,12 @@ class CatalogueLabelScreen(
     }
 }
 
-/** Share's place (empty for now), Play, and Follow: a person ticked while followed, with a plus while not. */
-@Composable
-private fun LabelPlayRow(followed: Boolean, onPlay: () -> Unit, onFollow: () -> Unit, heightPx: Int = GLYPH_PLAY_ROW_PX) {
-    Row(
-        modifier = Modifier
-            .height(px(heightPx))
-            .wrapContentWidth(Alignment.Start, unbounded = true)
-            .offset(x = -px(LIST_EDGE_PX))
-            .width(px(CANVAS_W_PX)),
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.width(px(LABEL_GLYPH_COLUMN_PX)))
-        Box(
-            Modifier.width(px(LABEL_GLYPH_COLUMN_PX)).fillMaxHeight().appClickable(onClick = onPlay),
-            contentAlignment = Alignment.Center,
-        ) { AppIcon(AppIcons.PlayArrow, modifier = Modifier.offset(x = px(8)), size = px(80)) }
-        Box(
-            Modifier.width(px(LABEL_GLYPH_COLUMN_PX)).fillMaxHeight().appClickable(onClick = onFollow),
-            contentAlignment = Alignment.Center,
-        ) { AppIcon(if (followed) HowToRegSymbol else PersonAddSymbol, size = px(ROW_ACTION_ICON_PX)) }
-    }
-}
-
 /** A label's picture: an artist's photo's size. */
 private const val LABEL_ART_PX = ARTIST_PHOTO_PX
 private const val LABEL_ART_GAP_PX = 50
 
 /** The gap an artist's name card leaves under the name. */
 private const val NAME_CARD_GAP_PX = 16
-
-/** Each glyph's touch area, as the artist page's play row has them. */
-private const val LABEL_GLYPH_COLUMN_PX = 200
 
 /** Popular Tracks shows this many; See All has them all. */
 private const val TOP_SHOWN = 5
