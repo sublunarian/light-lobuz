@@ -546,9 +546,12 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val size = px(SECONDARY_BOX_PX)
         val libraryTracks by App.library.tracks.collectAsState()
         val favorite by App.library.favoriteRule.collectAsState()
+        // Lobuz: a like made here counts at once, for a song with no library row to hold it.
+        val likes by App.library.songLikes.collectAsState()
         // Liked, or rated as high as Favorites asks: a favorite either way.
-        val liked = remember(libraryTracks, current, favorite) {
-            favorite.of(libraryTracks.firstOrNull { it.id == current.id } ?: current)
+        val liked = remember(libraryTracks, current, favorite, likes) {
+            val held = libraryTracks.firstOrNull { it.id == current.id } ?: current
+            favorite.of(likes[current.id]?.let { held.copy(liked = it) } ?: held)
         }
 
         Band(SECONDARY_UP_PX, SECONDARY_ROW_PX) {
