@@ -369,6 +369,8 @@ fun ArtistRow(
     onLongClick: (() -> Unit)? = null,
     /** The server's picture of them, where it has one (Artist.imageId). */
     imageId: String? = null,
+    /** Lobuz: the height without a picture, where the list's other rows are taller. */
+    oneLinePx: Int? = null,
 ) {
     // Both read before branching. Without pictures the row keeps
     // its pitch, so every list steps alike. The phone's own library has no artist
@@ -381,7 +383,7 @@ fun ArtistRow(
     // With pictures the pitch holds and a second line fits inside it. Without,
     // the one-line pitch, exactly, so eight fill the screen as playlists do, and
     // a line more for a name that takes two.
-    val heightPx = if (covers) ROW_H_PX else type.oneLinePx + (nameLines - 1) * type.titleLinePx
+    val heightPx = if (covers) ROW_H_PX else maxOf(oneLinePx ?: 0, type.oneLinePx + (nameLines - 1) * type.titleLinePx)
     Row(
         modifier = modifier
             .fillMaxWidth()

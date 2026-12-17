@@ -28,8 +28,8 @@ class AlbumActionsScreen(
     private val fromAlbumPage: Boolean = false,
     /** Opened under Downloaded: its downloaded songs only, but for the download row — see [downloadedIdsIf]. */
     private val downloaded: Boolean = false,
-    /** Its name, for a release the library doesn't hold (a catalogue's). */
-    private val knownTitle: String? = null,
+    /** Lobuz: the release as the catalogue gave it, for one the library doesn't hold: its name, and liking it. */
+    private val known: Album? = null,
 ) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     @Composable
@@ -44,7 +44,7 @@ class AlbumActionsScreen(
 
         ListScreen(
             onBack = { goBack() },
-            title = album?.title ?: knownTitle ?: "Album",
+            title = album?.title ?: known?.title ?: "Album",
             headingRows = true,
             // Held in a list, it holds more; from the album page's header, it is a More menu.
             sevenRows = !fromAlbumPage,
@@ -59,10 +59,11 @@ class AlbumActionsScreen(
                 if (album != null && source.supportsRatings) {
                     RatingRow(album.id, album.rating, isAlbum = true)
                 }
-                if (album != null && source.supportsLikes) {
-                    val liked = rememberAlbumLiked()(album)
+                val likable = album ?: known
+                if (likable != null && source.supportsLikes) {
+                    val liked = rememberAlbumLiked()(likable)
                     TextRow(title = if (liked) "Unlike Album" else "Like Album") {
-                        App.scope.launch { App.library.setAlbumLiked(album, !liked) }
+                        App.scope.launch { App.library.setAlbumLiked(likable, !liked) }
                         goBack()
                     }
                 }

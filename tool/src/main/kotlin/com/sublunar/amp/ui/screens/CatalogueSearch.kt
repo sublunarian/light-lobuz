@@ -36,6 +36,7 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.LabelSymbol
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ArtistRow
+import com.sublunar.amp.ui.components.ROW_TYPE
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
@@ -224,6 +225,8 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
         is CatalogueHit.OfArtist -> ArtistRow(
             name = hit.artist.name,
             imageId = hit.artist.imageId,
+            // Among releases and songs, a name alone takes their two lines' room.
+            oneLinePx = ROW_TYPE.rowPx.takeIf { kind },
             modifier = modifier,
             onClick = { onArtist?.invoke(hit.artist) ?: openCatalogueArtist(hit.artist.id, hit.artist.name) },
             onLongClick = { holdArtist(hit.artist) },
@@ -273,7 +276,7 @@ internal fun SimpleLightScreen<*>.CatalogueHitRow(
 
 /** A release held: what can be done with it — play, queue, add, download. */
 internal fun SimpleLightScreen<*>.holdRelease(album: Album) {
-    go { AlbumActionsScreen(it, album.id, knownTitle = album.title) }
+    go { AlbumActionsScreen(it, album.id, known = album) }
 }
 
 /** An artist held: Follow or Unfollow, as their page's +. */
