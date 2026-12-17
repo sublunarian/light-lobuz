@@ -7,15 +7,15 @@ An unofficial Qobuz player for the Light Phone III, built on
 <p align="center">
   <img src="docs/screenshots/lobuz-now-playing.png" width="24%" alt="Now playing">
   <img src="docs/screenshots/lobuz-artist.png" width="24%" alt="An artist's page">
-  <img src="docs/screenshots/lobuz-release.png" width="24%" alt="A release's page">
   <img src="docs/screenshots/lobuz-search.png" width="24%" alt="Searching Qobuz">
+  <img src="docs/screenshots/lobuz-library.png" width="24%" alt="Your releases">
 </p>
 <p align="center"><sub>Without artwork (Settings → Artwork):</sub></p>
 <p align="center">
   <img src="docs/screenshots/lobuz-now-playing-plain.png" width="24%" alt="Now playing, without artwork">
   <img src="docs/screenshots/lobuz-artist-plain.png" width="24%" alt="An artist's page, without artwork">
-  <img src="docs/screenshots/lobuz-release-plain.png" width="24%" alt="A release's page, without artwork">
   <img src="docs/screenshots/lobuz-search-plain.png" width="24%" alt="Search results, without artwork">
+  <img src="docs/screenshots/lobuz-library-plain.png" width="24%" alt="Your releases, without artwork">
 </p>
 
 ## Disclaimer
