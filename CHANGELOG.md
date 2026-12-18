@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.3
+
+### Added
+
+- Like or unlike any release by holding it, wherever it appears.
+
+### Changed
+
+- With artwork off, artists in Top Results, Favorites, Recently Added and
+  Purchased take as much room as the releases and songs around them.
+
 ## 0.9.2
 
 ### Added
